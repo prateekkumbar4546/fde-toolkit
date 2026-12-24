@@ -1,0 +1,216 @@
+"""Deterministic synthetic data for the demo and the tests.
+
+Everything produced here is synthetic: invented questions, documents,
+prompts, and traces. It exists so the toolkit can be tried end to end
+with no customer data and no API keys. Never report numbers computed
+from this module as if they measured a real system.
+"""
+
+from __future__ import annotations
+
+import random
+
+from .prompt_registry import EvalRun, PromptRegistry, PromptVersion
+from .rag_eval import RagCase
+from .traces import Trace
+
+SYNTHETIC_LABEL = "SYNTHETIC DATA (invented for demo purposes, not a real system)"
+
+
+def synthetic_rag_cases() -> list[RagCase]:
+    """Four synthetic RAG cases, including two with planted flaws."""
+    return [
+        RagCase(
+            case_id="syn-rag-1",
+            question="How long is the refund window?",
+            answer="The refund window is 30 days from purchase [policy-refunds].",
+            retrieved_ids=["policy-refunds", "policy-shipping", "faq-general"],
+            relevant_ids=["policy-refunds"],
+            contexts=[
+                "Refunds are available within 30 days from purchase with a receipt.",
+                "Standard shipping takes 3 to 5 business days.",
+                "Support is available on weekdays.",
+            ],
+        ),
+        RagCase(
+            case_id="syn-rag-2",
+            question="What does the enterprise plan cost?",
+            # Planted flaw: the 499 figure is not in any context.
+            answer="The enterprise plan costs 499 dollars per month [pricing].",
+            retrieved_ids=["pricing", "policy-refunds"],
+            relevant_ids=["pricing"],
+            contexts=[
+                "The enterprise plan is priced per seat with annual billing.",
+                "Refunds are available within 30 days from purchase.",
+            ],
+        ),
+        RagCase(
+            case_id="syn-rag-3",
+            question="How do I reset my password?",
+            # Planted flaws: no citation, and a citation to a missing source.
+            answer=(
+                "Open account settings and choose reset password. "
+                "A reset link expires after 24 hours [missing-doc]."
+            ),
+            retrieved_ids=["faq-general", "account-help", "policy-shipping"],
+            relevant_ids=["account-help"],
+            contexts=[
+                "Support is available on weekdays.",
+                "To reset a password, open account settings and choose reset "
+                "password. The reset link expires after 24 hours.",
+                "Standard shipping takes 3 to 5 business days.",
+            ],
+        ),
+        RagCase(
+            case_id="syn-rag-4",
+            question="Which regions have data residency?",
+            answer=(
+                "Data residency is available in the EU and US regions "
+                "[security-overview]."
+            ),
+            retrieved_ids=["security-overview", "pricing"],
+            relevant_ids=["security-overview"],
+            contexts=[
+                "Data residency is available in the EU and US regions for "
+                "enterprise plans.",
+                "The enterprise plan is priced per seat with annual billing.",
+            ],
+        ),
+    ]
+
+
+def synthetic_registry() -> PromptRegistry:
+    """A registry with two versions of one prompt and evals for both."""
+    registry = PromptRegistry()
+    registry.register(
+        PromptVersion(
+            name="support-answer",
+            version="1.0.0",
+            template=(
+                "Answer the question using the context.\n"
+                "Context: {context}\nQuestion: {question}"
+            ),
+            description="Synthetic baseline prompt.",
+            model_hint="model-a",
+            tags=["synthetic"],
+        )
+    )
+    registry.register(
+        PromptVersion(
+            name="support-answer",
+            version="1.1.0",
+            template=(
+                "Answer the question using only the context. "
+                "Cite every sentence with its source id in brackets. "
+                "If the context does not answer the question, say so.\n"
+                "Context: {context}\nQuestion: {question}"
+            ),
+            description="Synthetic candidate with citation instruction.",
+            model_hint="model-a",
+            tags=["synthetic"],
+        )
+    )
+    registry.record_eval(
+        EvalRun(
+            prompt_name="support-answer",
+            prompt_version="1.0.0",
+            dataset="synthetic-support-eval",
+            metrics={
+                "recall_at_5": 0.82,
+                "mrr": 0.71,
+                "faithfulness": 0.78,
+                "citation_coverage": 0.41,
+                "p95_latency_ms": 2400.0,
+            },
+            n_cases=120,
+            model="model-a",
+            notes="Synthetic eval numbers.",
+        )
+    )
+    registry.record_eval(
+        EvalRun(
+            prompt_name="support-answer",
+            prompt_version="1.1.0",
+            dataset="synthetic-support-eval",
+            metrics={
+                "recall_at_5": 0.82,
+                "mrr": 0.71,
+                "faithfulness": 0.88,
+                "citation_coverage": 0.93,
+                "p95_latency_ms": 2650.0,
+            },
+            n_cases=120,
+            model="model-a",
+            notes="Synthetic eval numbers.",
+        )
+    )
+    return registry
+
+
+def synthetic_traces(n: int = 60, seed: int = 0) -> list[Trace]:
+    """Synthetic traces across two models and two prompt versions."""
+    rng = random.Random(seed)
+    traces: list[Trace] = []
+    for index in range(n):
+        model = "model-a" if index % 3 else "model-b"
+        version = "1.1.0" if index % 2 else "1.0.0"
+        is_error = rng.random() < 0.05
+        traces.append(
+            Trace(
+                trace_id=f"syn-trace-{index:03d}",
+                model=model,
+                prompt_name="support-answer",
+                prompt_version=version,
+                operation="rag_answer",
+                latency_ms=round(rng.uniform(600, 3200), 1),
+                input_tokens=rng.randint(800, 2400),
+                output_tokens=rng.randint(80, 420),
+                status="error" if is_error else "ok",
+                error_type="timeout" if is_error else "",
+                timestamp="2026-01-01T00:00:00Z",
+                metadata={"synthetic": True},
+            )
+        )
+    return traces
+
+
+# Illustrative prices only, for the synthetic demo. Replace with the
+# current price list of the actual provider before using cost output.
+SYNTHETIC_PRICING = {
+    "model-a": {"input_per_1m": 3.0, "output_per_1m": 15.0},
+    "model-b": {"input_per_1m": 0.8, "output_per_1m": 4.0},
+}
+
+
+def synthetic_readiness_answers() -> dict[str, str]:
+    """A mostly-ready synthetic deployment with one blocker left."""
+    return {
+        "use_case_owner": "done",
+        "success_metric": "done",
+        "user_workflow": "done",
+        "human_fallback": "partial",
+        "data_access": "done",
+        "data_quality": "done",
+        "data_refresh": "partial",
+        "pii_handling": "done",
+        "eval_set": "done",
+        "eval_thresholds": "done",
+        "regression_gate": "partial",
+        "failure_review": "done",
+        "authn_authz": "done",
+        "secrets": "done",
+        "prompt_injection": "partial",
+        "data_retention": "done",
+        "timeouts_retries": "done",
+        "rollback": "missing",
+        "load_test": "partial",
+        "vendor_fallback": "partial",
+        "tracing": "done",
+        "alerts": "done",
+        "feedback_loop": "partial",
+        "cost_model": "done",
+        "budget_alert": "done",
+        "runbook": "partial",
+        "training": "partial",
+        "handoff_owner": "done",
+    }

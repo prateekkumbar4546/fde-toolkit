@@ -1,0 +1,10 @@
+{
+  "model-a": {
+    "input_per_1m": 3.0,
+    "output_per_1m": 15.0
+  },
+  "model-b": {
+    "input_per_1m": 0.8,
+    "output_per_1m": 4.0
+  }
+}

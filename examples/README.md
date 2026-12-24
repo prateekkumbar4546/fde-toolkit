@@ -1,0 +1,11 @@
+# Synthetic examples
+
+Every file in this folder is synthetic data invented for trying the CLI.
+It does not describe a real customer, model, price list, or deployment.
+
+```bash
+fde-toolkit rag-eval examples/synthetic-rag-cases.json
+fde-toolkit traces examples/synthetic-traces.jsonl --pricing examples/synthetic-pricing.json
+fde-toolkit prompts examples/synthetic-prompt-registry.json list
+fde-toolkit readiness examples/synthetic-readiness-answers.json
+```

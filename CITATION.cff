@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "fde-toolkit: a forward deployed engineer toolkit for GenAI"
+type: software
+authors:
+  - name: "fde-toolkit contributors"
+version: 0.1.0
+date-released: 2026-12-24
+license: MIT
+keywords:
+  - genai
+  - rag
+  - evaluation
+  - observability
+  - deployment
+abstract: >-
+  Standard library only toolkit for forward deployed GenAI work: RAG
+  evaluation (retrieval recall at k, MRR, faithfulness heuristics, and
+  citation coverage), a prompt and version registry with eval comparison,
+  an LLM observability trace summarizer, a deployment readiness checklist
+  scorer, and customer discovery to deployment templates.

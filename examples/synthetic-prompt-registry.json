@@ -1,0 +1,74 @@
+{
+  "prompts": [
+    {
+      "name": "support-answer",
+      "version": "1.0.0",
+      "template": "Answer the question using the context.\nContext: {context}\nQuestion: {question}",
+      "description": "Synthetic baseline prompt.",
+      "model_hint": "model-a",
+      "created_at": "",
+      "author_role": "",
+      "tags": [
+        "synthetic"
+      ],
+      "metadata": {},
+      "variables": [
+        "context",
+        "question"
+      ],
+      "content_hash": "d592f333aaa81801"
+    },
+    {
+      "name": "support-answer",
+      "version": "1.1.0",
+      "template": "Answer the question using only the context. Cite every sentence with its source id in brackets. If the context does not answer the question, say so.\nContext: {context}\nQuestion: {question}",
+      "description": "Synthetic candidate with citation instruction.",
+      "model_hint": "model-a",
+      "created_at": "",
+      "author_role": "",
+      "tags": [
+        "synthetic"
+      ],
+      "metadata": {},
+      "variables": [
+        "context",
+        "question"
+      ],
+      "content_hash": "afc7887e6e8c9ca3"
+    }
+  ],
+  "evals": [
+    {
+      "prompt_name": "support-answer",
+      "prompt_version": "1.0.0",
+      "dataset": "synthetic-support-eval",
+      "metrics": {
+        "recall_at_5": 0.82,
+        "mrr": 0.71,
+        "faithfulness": 0.78,
+        "citation_coverage": 0.41,
+        "p95_latency_ms": 2400.0
+      },
+      "n_cases": 120,
+      "run_at": "",
+      "model": "model-a",
+      "notes": "Synthetic eval numbers."
+    },
+    {
+      "prompt_name": "support-answer",
+      "prompt_version": "1.1.0",
+      "dataset": "synthetic-support-eval",
+      "metrics": {
+        "recall_at_5": 0.82,
+        "mrr": 0.71,
+        "faithfulness": 0.88,
+        "citation_coverage": 0.93,
+        "p95_latency_ms": 2650.0
+      },
+      "n_cases": 120,
+      "run_at": "",
+      "model": "model-a",
+      "notes": "Synthetic eval numbers."
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fde-toolkit"
+version = "0.1.0"
+description = "Forward deployed engineer toolkit for GenAI: RAG eval, prompt registry, trace summaries, readiness scoring, and deployment templates"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+keywords = ["genai", "rag", "evaluation", "observability", "deployment", "forward-deployed-engineer"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = []
+
+[project.scripts]
+fde-toolkit = "fde_toolkit.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/prateekkumbar4546/fde-toolkit"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+fde_toolkit = ["templates/*.md"]

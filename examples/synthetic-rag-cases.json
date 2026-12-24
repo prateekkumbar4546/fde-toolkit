@@ -1,0 +1,88 @@
+[
+  {
+    "case_id": "syn-rag-1",
+    "question": "How long is the refund window?",
+    "answer": "The refund window is 30 days from purchase [policy-refunds].",
+    "retrieved_ids": [
+      "policy-refunds",
+      "policy-shipping",
+      "faq-general"
+    ],
+    "relevant_ids": [
+      "policy-refunds"
+    ],
+    "contexts": [
+      "Refunds are available within 30 days from purchase with a receipt.",
+      "Standard shipping takes 3 to 5 business days.",
+      "Support is available on weekdays."
+    ],
+    "source_ids": [
+      "policy-refunds",
+      "policy-shipping",
+      "faq-general"
+    ]
+  },
+  {
+    "case_id": "syn-rag-2",
+    "question": "What does the enterprise plan cost?",
+    "answer": "The enterprise plan costs 499 dollars per month [pricing].",
+    "retrieved_ids": [
+      "pricing",
+      "policy-refunds"
+    ],
+    "relevant_ids": [
+      "pricing"
+    ],
+    "contexts": [
+      "The enterprise plan is priced per seat with annual billing.",
+      "Refunds are available within 30 days from purchase."
+    ],
+    "source_ids": [
+      "pricing",
+      "policy-refunds"
+    ]
+  },
+  {
+    "case_id": "syn-rag-3",
+    "question": "How do I reset my password?",
+    "answer": "Open account settings and choose reset password. A reset link expires after 24 hours [missing-doc].",
+    "retrieved_ids": [
+      "faq-general",
+      "account-help",
+      "policy-shipping"
+    ],
+    "relevant_ids": [
+      "account-help"
+    ],
+    "contexts": [
+      "Support is available on weekdays.",
+      "To reset a password, open account settings and choose reset password. The reset link expires after 24 hours.",
+      "Standard shipping takes 3 to 5 business days."
+    ],
+    "source_ids": [
+      "faq-general",
+      "account-help",
+      "policy-shipping"
+    ]
+  },
+  {
+    "case_id": "syn-rag-4",
+    "question": "Which regions have data residency?",
+    "answer": "Data residency is available in the EU and US regions [security-overview].",
+    "retrieved_ids": [
+      "security-overview",
+      "pricing"
+    ],
+    "relevant_ids": [
+      "security-overview"
+    ],
+    "contexts": [
+      "Data residency is available in the EU and US regions for enterprise plans.",
+      "The enterprise plan is priced per seat with annual billing."
+    ],
+    "source_ids": [
+      "security-overview",
+      "pricing"
+    ]
+  }
+]

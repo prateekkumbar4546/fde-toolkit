@@ -1,0 +1,313 @@
+"""Command line interface.
+
+Run ``fde-toolkit demo`` for a full tour on synthetic data, or use the
+individual subcommands against real files: a RAG eval JSON file, a
+traces JSONL file, a readiness answers JSON file, a prompt registry
+JSON file, and the Markdown templates.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Sequence
+
+from . import __version__
+from .prompt_registry import PromptRegistry
+from .rag_eval import RagCase, evaluate_rag_dataset
+from .readiness import checklist_as_markdown, format_readiness, score_readiness
+from .synthetic import (
+    SYNTHETIC_LABEL,
+    SYNTHETIC_PRICING,
+    synthetic_rag_cases,
+    synthetic_readiness_answers,
+    synthetic_registry,
+    synthetic_traces,
+)
+from .templates import list_templates, load_template, render_template
+from .traces import format_summary, load_traces_jsonl, summarize_traces
+
+
+def _print_json(data: object) -> None:
+    print(json.dumps(data, indent=2, sort_keys=True))
+
+
+def run_demo(as_json: bool = False) -> dict:
+    """Run every module on synthetic data and return the report."""
+    rag = evaluate_rag_dataset(synthetic_rag_cases())
+    registry = synthetic_registry()
+    comparison = registry.compare_versions(
+        "support-answer", "1.0.0", "1.1.0", tolerance=0.01
+    )
+    traces = summarize_traces(
+        synthetic_traces(),
+        group_by=("model", "prompt"),
+        pricing=SYNTHETIC_PRICING,
+    )
+    readiness = score_readiness(synthetic_readiness_answers())
+    report = {
+        "data_label": SYNTHETIC_LABEL,
+        "rag_eval": {
+            key: value for key, value in rag.items() if key != "per_case"
+        },
+        "prompt_eval_comparison": comparison,
+        "trace_summary": traces,
+        "readiness": readiness,
+        "templates": [row["name"] for row in list_templates()],
+    }
+    if as_json:
+        _print_json(report)
+        return report
+
+    print(SYNTHETIC_LABEL)
+    print()
+    print("== RAG eval (synthetic cases) ==")
+    retrieval = rag["retrieval"]
+    print(f"cases: {rag['n_cases']}  MRR: {retrieval['mrr']:.3f}")
+    for k, value in retrieval["recall_at_k"].items():
+        print(f"  recall@{k}: {value:.3f}")
+    print(f"mean faithfulness score: {rag['mean_faithfulness_score']:.3f}")
+    print(f"mean citation coverage: {rag['mean_citation_coverage']:.3f}")
+    print(f"mean citation validity: {rag['mean_citation_validity']:.3f}")
+    print(
+        "cases with unsupported numbers: "
+        f"{rag['cases_with_unsupported_numbers']} (planted in the synthetic set)"
+    )
+    print(
+        "cases with invalid citations: "
+        f"{rag['cases_with_invalid_citations']} (planted in the synthetic set)"
+    )
+    print()
+    print("== Prompt eval comparison (synthetic) ==")
+    print(
+        f"{comparison['baseline']} -> {comparison['candidate']}: "
+        f"verdict {comparison['verdict']}"
+    )
+    for row in comparison["metrics"]:
+        print(
+            f"  {row['metric']}: {row['baseline']} -> {row['candidate']} "
+            f"({row['status']})"
+        )
+    print()
+    print("== Trace summary (synthetic traces) ==")
+    print(format_summary(traces))
+    print()
+    print("== Deployment readiness (synthetic answers) ==")
+    print(format_readiness(readiness))
+    print()
+    print("== Templates ==")
+    for name in report["templates"]:
+        print(f"  {name}")
+    return report
+
+
+def _cmd_demo(args: argparse.Namespace) -> int:
+    run_demo(as_json=args.json)
+    return 0
+
+
+def _cmd_rag_eval(args: argparse.Namespace) -> int:
+    raw = json.loads(Path(args.file).read_text(encoding="utf-8"))
+    cases = [
+        RagCase(
+            case_id=str(item.get("case_id", index)),
+            question=item.get("question", ""),
+            answer=item.get("answer", ""),
+            retrieved_ids=list(item.get("retrieved_ids", [])),
+            relevant_ids=list(item.get("relevant_ids", [])),
+            contexts=list(item.get("contexts", [])),
+            source_ids=list(item.get("source_ids", [])),
+        )
+        for index, item in enumerate(raw)
+    ]
+    report = evaluate_rag_dataset(cases)
+    if args.json:
+        _print_json(report)
+    else:
+        retrieval = report["retrieval"]
+        print(f"cases: {report['n_cases']}  MRR: {retrieval['mrr']:.3f}")
+        for k, value in retrieval["recall_at_k"].items():
+            print(f"  recall@{k}: {value:.3f}")
+        print(f"mean faithfulness score: {report['mean_faithfulness_score']:.3f}")
+        print(f"mean citation coverage: {report['mean_citation_coverage']:.3f}")
+        print(f"mean citation validity: {report['mean_citation_validity']:.3f}")
+    return 0
+
+
+def _cmd_traces(args: argparse.Namespace) -> int:
+    traces = load_traces_jsonl(args.file)
+    pricing = None
+    if args.pricing:
+        pricing = json.loads(Path(args.pricing).read_text(encoding="utf-8"))
+    summary = summarize_traces(
+        traces, group_by=tuple(args.group_by.split(",")), pricing=pricing
+    )
+    if args.json:
+        _print_json(summary)
+    else:
+        print(format_summary(summary))
+    return 0
+
+
+def _cmd_readiness(args: argparse.Namespace) -> int:
+    if args.checklist:
+        print(checklist_as_markdown(), end="")
+        return 0
+    answers = json.loads(Path(args.file).read_text(encoding="utf-8"))
+    result = score_readiness(answers)
+    if args.json:
+        _print_json(result)
+    else:
+        print(format_readiness(result))
+    # Exit code 2 signals "not ready" so scripts and CI can gate on it.
+    return 0 if result["verdict"] != "not_ready" else 2
+
+
+def _cmd_prompts(args: argparse.Namespace) -> int:
+    registry = PromptRegistry.load(args.registry)
+    if args.action == "list":
+        if args.json:
+            _print_json(registry.list_prompts())
+        else:
+            for row in registry.list_prompts():
+                print(
+                    f"{row['name']}@{row['version']} "
+                    f"hash={row['content_hash']} "
+                    f"variables={','.join(row['variables']) or '-'}"
+                )
+        return 0
+    if args.action == "compare":
+        result = registry.compare_versions(
+            args.name, args.baseline, args.candidate,
+            tolerance=args.tolerance, min_cases=args.min_cases,
+        )
+        if args.json:
+            _print_json(result)
+        else:
+            print(
+                f"{result['baseline']} -> {result['candidate']}: "
+                f"verdict {result['verdict']}"
+            )
+            for row in result["metrics"]:
+                print(
+                    f"  {row['metric']}: {row['baseline']} -> "
+                    f"{row['candidate']} ({row['status']})"
+                )
+        return 0 if result["verdict"] != "regression" else 2
+    if args.action == "diff":
+        print(registry.diff(args.name, args.baseline, args.candidate))
+        return 0
+    raise AssertionError(args.action)
+
+
+def _cmd_templates(args: argparse.Namespace) -> int:
+    if args.action == "list":
+        if args.json:
+            _print_json(list_templates())
+        else:
+            for row in list_templates():
+                print(f"{row['name']}: {row['title']}")
+        return 0
+    values = {}
+    for pair in args.set or []:
+        if "=" not in pair:
+            raise SystemExit(f"--set expects key=value, got {pair!r}")
+        key, value = pair.split("=", 1)
+        values[key] = value
+    text = render_template(args.name, values) if values else load_template(args.name)
+    if args.out:
+        target = Path(args.out)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+        print(f"wrote {target}")
+    else:
+        print(text, end="" if text.endswith("\n") else "\n")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="fde-toolkit",
+        description=(
+            "Forward deployed engineer toolkit for GenAI: RAG eval, "
+            "prompt registry, trace summaries, readiness scoring, "
+            "and deployment templates."
+        ),
+    )
+    parser.add_argument("--version", action="version", version=__version__)
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    demo = sub.add_parser("demo", help="run every module on synthetic data")
+    demo.add_argument("--json", action="store_true", help="print JSON report")
+    demo.set_defaults(func=_cmd_demo)
+
+    rag = sub.add_parser("rag-eval", help="evaluate RAG cases from a JSON file")
+    rag.add_argument("file", help="JSON list of cases")
+    rag.add_argument("--json", action="store_true")
+    rag.set_defaults(func=_cmd_rag_eval)
+
+    traces = sub.add_parser("traces", help="summarise traces from a JSONL file")
+    traces.add_argument("file", help="JSON lines trace file")
+    traces.add_argument(
+        "--group-by", default="model,prompt",
+        help="comma separated: model,prompt_name,prompt_version,prompt,operation,status",
+    )
+    traces.add_argument("--pricing", help="JSON price table, USD per 1M tokens")
+    traces.add_argument("--json", action="store_true")
+    traces.set_defaults(func=_cmd_traces)
+
+    readiness = sub.add_parser(
+        "readiness", help="score deployment readiness answers from a JSON file"
+    )
+    readiness.add_argument("file", nargs="?", help="JSON object of item id to status")
+    readiness.add_argument(
+        "--checklist", action="store_true", help="print the checklist as Markdown"
+    )
+    readiness.add_argument("--json", action="store_true")
+    readiness.set_defaults(func=_cmd_readiness)
+
+    prompts = sub.add_parser("prompts", help="inspect a prompt registry JSON file")
+    prompts.add_argument("registry", help="registry JSON file")
+    prompts.add_argument("action", choices=["list", "compare", "diff"])
+    prompts.add_argument("--name", help="prompt name for compare and diff")
+    prompts.add_argument("--baseline", help="baseline version")
+    prompts.add_argument("--candidate", help="candidate version")
+    prompts.add_argument("--tolerance", type=float, default=0.0)
+    prompts.add_argument("--min-cases", type=int, default=20)
+    prompts.add_argument("--json", action="store_true")
+    prompts.set_defaults(func=_cmd_prompts)
+
+    templates = sub.add_parser("templates", help="list or render Markdown templates")
+    templates.add_argument("action", choices=["list", "show"])
+    templates.add_argument("name", nargs="?", help="template name for show")
+    templates.add_argument(
+        "--set", action="append", metavar="KEY=VALUE",
+        help="fill a {{placeholder}}; repeat as needed",
+    )
+    templates.add_argument("--out", help="write the rendered template to this file")
+    templates.add_argument("--json", action="store_true")
+    templates.set_defaults(func=_cmd_templates)
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.command == "readiness" and not args.checklist and not args.file:
+        parser.error("readiness needs an answers file or --checklist")
+    if args.command == "prompts" and args.action in ("compare", "diff"):
+        if not (args.name and args.baseline and args.candidate):
+            parser.error("compare and diff need --name, --baseline, --candidate")
+    if args.command == "templates" and args.action == "show" and not args.name:
+        parser.error("templates show needs a template name")
+    try:
+        return int(args.func(args))
+    except (KeyError, ValueError, FileNotFoundError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

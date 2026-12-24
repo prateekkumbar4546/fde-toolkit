@@ -1,0 +1,169 @@
+# fde-toolkit
+
+A forward deployed engineer toolkit for GenAI deployments. Python standard
+library only, no API keys, no vendor SDK. It covers the parts of a customer
+deployment that decide whether a pilot survives production: evaluation,
+prompt versioning, observability, readiness, and the paper trail from
+discovery to handoff.
+
+## What is inside
+
+| Module | What it does |
+| --- | --- |
+| `rag_eval` | Retrieval recall@k, precision@k, hit rate, MRR, nDCG, plus faithfulness heuristic checks and citation coverage for answers |
+| `prompt_registry` | Versioned prompts in a JSON file you can keep in version control, with eval runs pinned to versions and metric by metric comparison |
+| `traces` | LLM observability trace summarizer: latency percentiles, cost, tokens, and error rate overall and by model, prompt, prompt version, operation, or status |
+| `readiness` | Deployment readiness checklist scorer across use case, data, eval, security, reliability, observability, cost, and support |
+| `templates` | Eight Markdown templates from customer discovery to success review |
+| `synthetic` | Deterministic synthetic data for the demo and tests, labelled synthetic everywhere it appears |
+
+## Quick start
+
+```bash
+python -m pip install -e .
+fde-toolkit demo
+```
+
+The demo runs every module on synthetic data and labels it as synthetic in
+the output. Add `--json` for a machine readable report. Without installing,
+run it from the repo root:
+
+```bash
+PYTHONPATH=src python -m fde_toolkit demo
+```
+
+## CLI
+
+```bash
+# RAG eval over a JSON list of cases
+fde-toolkit rag-eval examples/synthetic-rag-cases.json
+
+# Trace summary from JSON lines, grouped and priced
+fde-toolkit traces examples/synthetic-traces.jsonl \
+  --group-by model,prompt \
+  --pricing examples/synthetic-pricing.json
+
+# Prompt registry: list, compare two versions, diff two versions
+fde-toolkit prompts examples/synthetic-prompt-registry.json list
+fde-toolkit prompts examples/synthetic-prompt-registry.json compare \
+  --name support-answer --baseline 1.0.0 --candidate 1.1.0 --tolerance 0.01
+fde-toolkit prompts examples/synthetic-prompt-registry.json diff \
+  --name support-answer --baseline 1.0.0 --candidate 1.1.0
+
+# Readiness: print the checklist, or score answers (exit code 2 = not ready)
+fde-toolkit readiness --checklist
+fde-toolkit readiness examples/synthetic-readiness-answers.json
+
+# Templates: list them, or render one into a project folder
+fde-toolkit templates list
+fde-toolkit templates show 01-customer-discovery \
+  --set customer=Acme --set use_case="support answers" \
+  --out project/discovery.md
+```
+
+Every file under `examples/` is synthetic. See `examples/README.md`.
+
+## Library use
+
+```python
+from fde_toolkit import RagCase, evaluate_rag_dataset, score_readiness
+from fde_toolkit.traces import load_traces_jsonl, summarize_traces
+
+report = evaluate_rag_dataset([
+    RagCase(
+        case_id="case-1",
+        question="How long is the refund window?",
+        answer="The refund window is 30 days [policy-refunds].",
+        retrieved_ids=["policy-refunds", "faq-general"],
+        relevant_ids=["policy-refunds"],
+        contexts=["Refunds are available within 30 days of purchase."],
+    )
+])
+print(report["retrieval"]["recall_at_k"])
+print(report["mean_faithfulness_score"], report["mean_citation_coverage"])
+
+summary = summarize_traces(
+    load_traces_jsonl("traces.jsonl"),
+    group_by=("model", "prompt"),
+    pricing={"model-a": {"input_per_1m": 3.0, "output_per_1m": 15.0}},
+)
+print(summary["overall"]["latency_ms"]["p95"])
+```
+
+## Design choices worth knowing
+
+- Faithfulness is a transparent heuristic, not a model judge. A sentence
+  counts as supported when enough of its content words appear in the
+  contexts and every number in it appears in the contexts. Invented figures
+  are flagged strictly because they are a common and costly failure. Use
+  the flags to route cases to human review or a stronger judge; a passing
+  score does not prove an answer is correct.
+- Citations use bracket form, for example `[policy-refunds]`. Coverage is
+  cited sentences over all sentences. A citation to a source that was not
+  retrieved counts as invalid.
+- Prompt versions are immutable. Registering the same name and version with
+  different text raises an error, so an eval result always points at
+  exactly one prompt.
+- Eval comparison knows which metrics are lower-is-better (latency, cost,
+  error rate) and refuses a verdict when either run has too few cases.
+  The default minimum is 20 cases; set it to match your eval set.
+- Unpriced traces are counted, never treated as free. Cost needs a price
+  table you supply, in USD per 1M input and output tokens, or an explicit
+  `cost_usd` on each trace.
+- Readiness blockers beat the score. A required item marked missing makes
+  the verdict `not_ready` even at a 95 percent weighted score. Unanswered
+  items count as missing, so an untouched checklist scores zero.
+- Templates leave unfilled `{{placeholders}}` visible. A half-filled
+  deployment doc should look half-filled.
+
+## Templates
+
+The eight templates in `src/fde_toolkit/templates/` follow one engagement:
+
+1. `01-customer-discovery` - problem, workflow, baseline, constraints
+2. `02-use-case-qualification` - scored go or no-go with evidence
+3. `03-data-readiness` - sources, quality, sensitivity, retrieval shape
+4. `04-eval-plan` - eval set, metrics, thresholds, regression gate
+5. `05-pilot-plan` - scope, success and stop criteria, feedback loop
+6. `06-deployment-runbook` - release steps, rollback, common failures
+7. `07-handoff` - where things live, operating rhythm, limitations
+8. `08-success-review` - scoreboard against baseline and target
+
+## Input formats
+
+RAG eval file: a JSON list of objects with `case_id`, `question`, `answer`,
+`retrieved_ids`, `relevant_ids`, `contexts`, and optional `source_ids`
+(defaults to `retrieved_ids`).
+
+Traces file: JSON lines, one object per call with `trace_id`, `model`,
+`latency_ms`, and optional `prompt_name`, `prompt_version`, `operation`,
+`input_tokens`, `output_tokens`, `cost_usd`, `status`, `error_type`,
+`timestamp`. `latency_s` is accepted and converted.
+
+Readiness file: a JSON object mapping checklist item id to `done`,
+`partial`, `missing`, or `na`. Run `fde-toolkit readiness --checklist`
+for the item ids.
+
+Prompt registry file: the JSON written by `PromptRegistry.save`, with
+`prompts` and `evals` lists. See the synthetic example.
+
+## Tests
+
+```bash
+PYTHONPATH=src python -m unittest discover -s tests -v
+```
+
+Requires Python 3.10 or newer. No runtime dependencies.
+
+## Limitations
+
+- Heuristic faithfulness misses paraphrase level errors and subtle
+  misreadings of a correct context. Pair it with sampled human review.
+- Percentiles are nearest-rank, which is exact for the sample you have and
+  makes no claim about the tail beyond it.
+- The readiness checklist is a starting point. Add the items your
+  regulated customers require, and keep the required flags honest.
+
+## License
+
+MIT. See `LICENSE`. Citation metadata is in `CITATION.cff`.
