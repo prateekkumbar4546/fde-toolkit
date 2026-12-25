@@ -13,6 +13,7 @@ discovery to handoff.
 | `rag_eval` | Retrieval recall@k, precision@k, hit rate, MRR, nDCG, plus faithfulness heuristic checks and citation coverage for answers |
 | `prompt_registry` | Versioned prompts in a JSON file you can keep in version control, with eval runs pinned to versions and metric by metric comparison |
 | `traces` | LLM observability trace summarizer: latency percentiles, cost, tokens, and error rate overall and by model, prompt, prompt version, operation, or status |
+| `otel` | OpenTelemetry adapter: OTLP JSON exports (GenAI semantic conventions) converted to trace records, no vendor SDK |
 | `readiness` | Deployment readiness checklist scorer across use case, data, eval, security, reliability, observability, cost, and support |
 | `templates` | Eight Markdown templates from customer discovery to success review |
 | `synthetic` | Deterministic synthetic data for the demo and tests, labelled synthetic everywhere it appears |
@@ -134,6 +135,17 @@ The eight templates in `src/fde_toolkit/templates/` follow one engagement:
 RAG eval file: a JSON list of objects with `case_id`, `question`, `answer`,
 `retrieved_ids`, `relevant_ids`, `contexts`, and optional `source_ids`
 (defaults to `retrieved_ids`).
+
+OpenTelemetry file: OTLP JSON as exported by the collector file exporter
+or an SDK JSON exporter. `load_traces_otlp` reads GenAI semantic
+convention attributes (`gen_ai.request.model`, `gen_ai.operation.name`,
+`gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`; older token
+spellings accepted), maps span timing to latency and error status plus
+exception events to `status`/`error_type`, and skips spans without a
+model attribute unless `include_non_genai=True`. Malformed spans raise
+with their position in the payload, or are counted with
+`skip_malformed=True`. The report includes `skipped_non_genai` and
+`skipped_malformed` counts so dropped spans are never silent.
 
 Traces file: JSON lines, one object per call with `trace_id`, `model`,
 `latency_ms`, and optional `prompt_name`, `prompt_version`, `operation`,
