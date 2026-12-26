@@ -11,11 +11,20 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Sequence
 
 from . import __version__
+from .evidence import (
+    build_evidence_bundle,
+    format_evidence_bundle,
+    format_evidence_verification,
+    load_evidence_bundle,
+    verify_evidence_bundle,
+    write_evidence_bundle,
+)
 from .gate import evaluate_gate, format_gate
 from .prompt_registry import PromptRegistry
 from .rag_eval import RagCase, evaluate_rag_dataset
@@ -50,6 +59,11 @@ def run_demo(as_json: bool = False) -> dict:
     )
     readiness = score_readiness(synthetic_readiness_answers())
     gate = evaluate_gate(readiness=readiness, traces=traces, rag=rag)
+    bundle = build_evidence_bundle(
+        readiness=readiness, traces=traces, rag=rag,
+        metadata={"environment": "synthetic-demo"},
+    )
+    bundle_check = verify_evidence_bundle(bundle)
     report = {
         "data_label": SYNTHETIC_LABEL,
         "rag_eval": {
@@ -59,6 +73,12 @@ def run_demo(as_json: bool = False) -> dict:
         "trace_summary": traces,
         "readiness": readiness,
         "deployment_gate": gate,
+        "evidence_bundle": {
+            "verdict": bundle["gate"]["verdict"],
+            "valid": bundle_check["valid"],
+            "signed": bundle_check["signed"],
+            "bundle_digest": bundle["digests"]["bundle"],
+        },
         "templates": [row["name"] for row in list_templates()],
     }
     if as_json:
@@ -106,6 +126,10 @@ def run_demo(as_json: bool = False) -> dict:
     print("The synthetic set plants a readiness blocker and a weak")
     print("faithfulness case, so the gate fails. That is the point:")
     print("missing or weak evidence never reads as a pass.")
+    print()
+    print("== Evidence bundle (synthetic signals) ==")
+    print(format_evidence_bundle(bundle))
+    print(f"  verification: {'valid' if bundle_check['valid'] else 'INVALID'}")
     print()
     print("== Templates ==")
     for name in report["templates"]:
@@ -212,8 +236,8 @@ def _cmd_prompts(args: argparse.Namespace) -> int:
     raise AssertionError(args.action)
 
 
-def _cmd_gate(args: argparse.Namespace) -> int:
-    config = json.loads(Path(args.file).read_text(encoding="utf-8"))
+def _load_gate_config(path: str) -> dict:
+    config = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(config, dict):
         raise ValueError("gate config must be a JSON object")
     known = {"readiness", "traces", "trace_summary", "rag", "rag_eval",
@@ -221,18 +245,79 @@ def _cmd_gate(args: argparse.Namespace) -> int:
     unknown = sorted(set(config) - known)
     if unknown:
         raise ValueError(f"unknown gate config keys: {', '.join(unknown)}")
-    report = evaluate_gate(
-        readiness=config.get("readiness"),
-        traces=config.get("traces", config.get("trace_summary")),
-        rag=config.get("rag", config.get("rag_eval")),
-        thresholds=config.get("thresholds"),
-    )
+    return {
+        "readiness": config.get("readiness"),
+        "traces": config.get("traces", config.get("trace_summary")),
+        "rag": config.get("rag", config.get("rag_eval")),
+        "thresholds": config.get("thresholds"),
+    }
+
+
+def _signing_key(env_name: str | None) -> str | None:
+    """Read a signing key from an environment variable, never argv.
+
+    Keys on the command line land in shell history and process lists.
+    """
+    if env_name is None:
+        return None
+    key = os.environ.get(env_name)
+    if not key:
+        raise ValueError(
+            f"environment variable {env_name} is unset or empty; "
+            "it must hold the bundle signing key")
+    return key
+
+
+def _cmd_gate(args: argparse.Namespace) -> int:
+    signals = _load_gate_config(args.file)
+    report = evaluate_gate(**signals)
+    if args.bundle_out:
+        bundle = build_evidence_bundle(
+            **signals,
+            signing_key=_signing_key(args.signing_key_env),
+        )
+        write_evidence_bundle(bundle, args.bundle_out)
     if args.json:
         _print_json(report)
     else:
         print(format_gate(report))
+        if args.bundle_out:
+            print(f"evidence bundle written to {args.bundle_out}")
     # Exit code 2 signals "no-go" so scripts and CI can gate on it.
     return 0 if report["passed"] else 2
+
+
+def _cmd_evidence(args: argparse.Namespace) -> int:
+    if args.action == "build":
+        signals = _load_gate_config(args.file)
+        metadata = {}
+        for pair in args.metadata or []:
+            if "=" not in pair:
+                raise ValueError(f"--metadata expects key=value, got {pair!r}")
+            key, value = pair.split("=", 1)
+            metadata[key] = value
+        bundle = build_evidence_bundle(
+            **signals,
+            metadata=metadata,
+            created_at=args.created_at,
+            signing_key=_signing_key(args.signing_key_env),
+        )
+        write_evidence_bundle(bundle, args.out)
+        if args.json:
+            _print_json(bundle)
+        else:
+            print(format_evidence_bundle(bundle))
+            print(f"written to {args.out}")
+        return 0
+    bundle = load_evidence_bundle(args.file)
+    report = verify_evidence_bundle(
+        bundle, signing_key=_signing_key(args.signing_key_env))
+    if args.json:
+        _print_json(report)
+    else:
+        print(format_evidence_verification(report))
+    # Exit code 2 signals "invalid bundle" so CI can gate on it.
+    return 0 if report["valid"] else 2
 
 
 def _cmd_templates(args: argparse.Namespace) -> int:
@@ -323,7 +408,44 @@ def build_parser() -> argparse.ArgumentParser:
         "thresholds sections",
     )
     gate.add_argument("--json", action="store_true")
+    gate.add_argument(
+        "--bundle-out",
+        help="also write a verifiable evidence bundle to this path",
+    )
+    gate.add_argument(
+        "--signing-key-env",
+        help="environment variable holding the bundle signing key",
+    )
     gate.set_defaults(func=_cmd_gate)
+
+    evidence = sub.add_parser(
+        "evidence",
+        help="build or verify a gate evidence bundle "
+        "(verify exit code 2 = invalid)",
+    )
+    evidence.add_argument("action", choices=["build", "verify"])
+    evidence.add_argument(
+        "file",
+        help="gate config JSON for build, bundle JSON for verify",
+    )
+    evidence.add_argument(
+        "--out", help="bundle path to write (build only)")
+    evidence.add_argument(
+        "--metadata", action="append", metavar="KEY=VALUE",
+        help="bundle metadata entry, repeat as needed (build only)",
+    )
+    evidence.add_argument(
+        "--created-at",
+        help="ISO 8601 timestamp to record (build only; "
+        "defaults to now, UTC)",
+    )
+    evidence.add_argument(
+        "--signing-key-env",
+        help="environment variable holding the bundle signing key; "
+        "the key itself never goes on the command line",
+    )
+    evidence.add_argument("--json", action="store_true")
+    evidence.set_defaults(func=_cmd_evidence)
 
     templates = sub.add_parser("templates", help="list or render Markdown templates")
     templates.add_argument("action", choices=["list", "show"])
@@ -348,6 +470,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             parser.error("compare and diff need --name, --baseline, --candidate")
     if args.command == "templates" and args.action == "show" and not args.name:
         parser.error("templates show needs a template name")
+    if args.command == "evidence" and args.action == "build" and not args.out:
+        parser.error("evidence build needs --out")
     try:
         return int(args.func(args))
     except (KeyError, ValueError, FileNotFoundError) as exc:

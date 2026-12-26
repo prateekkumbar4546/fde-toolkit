@@ -10,9 +10,21 @@ Standard library only. Four working parts:
 - ``readiness``: deployment readiness checklist scorer.
 - ``gate``: one go or no-go verdict combining readiness, trace, and
   RAG eval signals against thresholds, failing closed on missing data.
+- ``evidence``: verifiable evidence bundles recording one gate
+  decision, its inputs, thresholds, and digests, with optional HMAC
+  signing.
 - ``templates``: customer discovery to deployment Markdown templates.
 """
 
+from .evidence import (
+    build_evidence_bundle,
+    canonical_json,
+    format_evidence_bundle,
+    format_evidence_verification,
+    load_evidence_bundle,
+    verify_evidence_bundle,
+    write_evidence_bundle,
+)
 from .gate import GateThresholds, evaluate_gate, format_gate
 from .prompt_registry import EvalRun, PromptRegistry, PromptVersion, compare_evals
 from .rag_eval import (
@@ -28,7 +40,7 @@ from .readiness import DEFAULT_CHECKLIST, score_readiness
 from .otel import load_traces_otlp, traces_from_otlp
 from .traces import Trace, load_traces_jsonl, summarize_traces
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 __all__ = [
     "DEFAULT_CHECKLIST",
@@ -53,4 +65,11 @@ __all__ = [
     "score_readiness",
     "summarize_traces",
     "traces_from_otlp",
+    "build_evidence_bundle",
+    "canonical_json",
+    "format_evidence_bundle",
+    "format_evidence_verification",
+    "load_evidence_bundle",
+    "verify_evidence_bundle",
+    "write_evidence_bundle",
 ]

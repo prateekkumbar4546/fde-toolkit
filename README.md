@@ -4,7 +4,8 @@ A forward deployed engineer toolkit for GenAI deployments. Python standard
 library only, no API keys, no vendor SDK. It covers the parts of a customer
 deployment that decide whether a pilot survives production: evaluation,
 prompt versioning, observability, readiness, one go or no-go deployment
-gate over those signals, and the paper trail from discovery to handoff.
+gate over those signals, a verifiable evidence bundle for each gate
+decision, and the paper trail from discovery to handoff.
 
 ## What is inside
 
@@ -16,6 +17,7 @@ gate over those signals, and the paper trail from discovery to handoff.
 | `otel` | OpenTelemetry adapter: OTLP JSON exports (GenAI semantic conventions) converted to trace records, no vendor SDK |
 | `readiness` | Deployment readiness checklist scorer across use case, data, eval, security, reliability, observability, cost, and support |
 | `gate` | Deployment gate: one go or no-go verdict combining readiness, trace, and RAG eval signals against thresholds, failing closed on missing evidence |
+| `evidence` | Gate evidence bundles: inputs, effective thresholds, verdict, and SHA-256 digests in one JSON record, with verification by digest check plus gate recomputation and optional HMAC signing |
 | `templates` | Eight Markdown templates from customer discovery to success review |
 | `synthetic` | Deterministic synthetic data for the demo and tests, labelled synthetic everywhere it appears |
 
@@ -59,6 +61,19 @@ fde-toolkit readiness examples/synthetic-readiness-answers.json
 # Deployment gate: one verdict from readiness, trace, and RAG signals
 # in a JSON config (exit code 2 = no-go, so CI can gate on it)
 fde-toolkit gate examples/synthetic-gate-config.json
+
+# Evidence bundle: record the decision so it can be audited later,
+# then verify it (exit code 2 = invalid). The signing key is read
+# from an environment variable, never passed on the command line.
+fde-toolkit evidence build examples/synthetic-gate-config.json \
+  --out bundle.json --metadata environment=staging
+fde-toolkit evidence verify bundle.json
+BUNDLE_KEY=... fde-toolkit evidence build \
+  examples/synthetic-gate-config.json --out bundle.json \
+  --signing-key-env BUNDLE_KEY
+BUNDLE_KEY=... fde-toolkit evidence verify bundle.json \
+  --signing-key-env BUNDLE_KEY
+# Or in one step: gate --bundle-out bundle.json
 
 # Templates: list them, or render one into a project folder
 fde-toolkit templates list
@@ -139,6 +154,22 @@ print(gate["verdict"], gate["reasons"])
   not prove the thresholds are right or the deployment is safe.
 - Templates leave unfilled `{{placeholders}}` visible. A half-filled
   deployment doc should look half-filled.
+- Evidence bundles make a gate decision auditable after the fact. A
+  bundle records the input signals, the effective thresholds with
+  defaults filled in, the gate report, caller metadata, and a SHA-256
+  digest of each section over canonical JSON, so reformatting or
+  reordering keys does not break verification. Verifying recomputes
+  the gate from the bundled inputs and compares it with the stored
+  report, so an edited verdict, observed value, input metric, or
+  threshold is caught. Digests give integrity, not authenticity:
+  anyone can rebuild a self-consistent bundle from altered inputs.
+  The optional HMAC signature is what ties a bundle to a key holder,
+  and verification fails closed when a signed bundle is checked
+  without its key. A bundle of a failing gate is still valid
+  evidence; verification says the record is intact, not that the
+  deployment was safe. `eval/run_evidence_eval.py` measures this on
+  seeded synthetic scenarios, including the unsigned full-rebuild
+  case that is undetectable by design.
 
 ## Templates
 
@@ -182,6 +213,12 @@ for the item ids.
 Prompt registry file: the JSON written by `PromptRegistry.save`, with
 `prompts` and `evals` lists. See the synthetic example.
 
+Evidence bundle file: the JSON written by `evidence build` or
+`gate --bundle-out`, with `inputs`, `thresholds`, `gate`, `metadata`,
+`digests`, and an optional `signature`. Verify it with
+`evidence verify`; do not edit it by hand, since any edit is exactly
+what verification detects.
+
 Gate config file: a JSON object with `readiness` (a `score_readiness`
 result), `traces` (a `summarize_traces` result), `rag` (an
 `evaluate_rag_dataset` result), and an optional `thresholds` object
@@ -210,6 +247,9 @@ Requires Python 3.10 or newer. No runtime dependencies.
   so a verdict never rests on a handful of samples.
 - The readiness checklist is a starting point. Add the items your
   regulated customers require, and keep the required flags honest.
+- An unsigned evidence bundle proves a record was not casually
+  edited, not who produced it. Sign bundles that leave your control,
+  and keep the key out of the bundle and out of version control.
 
 ## License
 

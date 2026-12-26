@@ -4,8 +4,8 @@ title: "fde-toolkit: a forward deployed engineer toolkit for GenAI"
 type: software
 authors:
   - name: "fde-toolkit contributors"
-version: 0.3.0
-date-released: 2026-12-25
+version: 0.4.0
+date-released: 2026-12-26
 license: MIT
 keywords:
   - genai
@@ -19,4 +19,4 @@ abstract: >-
   citation coverage), a prompt and version registry with eval comparison,
   an LLM observability trace summarizer, a deployment readiness checklist
   scorer, a deployment gate that combines those signals into one
-  go or no-go verdict, and customer discovery to deployment templates.
+  go or no-go verdict, verifiable evidence bundles for gate decisions, and customer discovery to deployment templates.
