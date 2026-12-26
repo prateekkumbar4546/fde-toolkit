@@ -8,4 +8,5 @@ fde-toolkit rag-eval examples/synthetic-rag-cases.json
 fde-toolkit traces examples/synthetic-traces.jsonl --pricing examples/synthetic-pricing.json
 fde-toolkit prompts examples/synthetic-prompt-registry.json list
 fde-toolkit readiness examples/synthetic-readiness-answers.json
+fde-toolkit gate examples/synthetic-gate-config.json
 ```

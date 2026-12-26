@@ -8,9 +8,12 @@ Standard library only. Four working parts:
 - ``traces``: LLM observability trace summarizer.
 - ``otel``: OpenTelemetry OTLP JSON adapter into trace records.
 - ``readiness``: deployment readiness checklist scorer.
+- ``gate``: one go or no-go verdict combining readiness, trace, and
+  RAG eval signals against thresholds, failing closed on missing data.
 - ``templates``: customer discovery to deployment Markdown templates.
 """
 
+from .gate import GateThresholds, evaluate_gate, format_gate
 from .prompt_registry import EvalRun, PromptRegistry, PromptVersion, compare_evals
 from .rag_eval import (
     RagCase,
@@ -25,11 +28,12 @@ from .readiness import DEFAULT_CHECKLIST, score_readiness
 from .otel import load_traces_otlp, traces_from_otlp
 from .traces import Trace, load_traces_jsonl, summarize_traces
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 __all__ = [
     "DEFAULT_CHECKLIST",
     "EvalRun",
+    "GateThresholds",
     "PromptRegistry",
     "PromptVersion",
     "RagCase",
@@ -38,8 +42,10 @@ __all__ = [
     "check_citation_coverage",
     "check_faithfulness",
     "compare_evals",
+    "evaluate_gate",
     "evaluate_rag_dataset",
     "evaluate_retrieval",
+    "format_gate",
     "load_traces_jsonl",
     "load_traces_otlp",
     "mean_reciprocal_rank",

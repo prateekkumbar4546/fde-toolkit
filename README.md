@@ -3,8 +3,8 @@
 A forward deployed engineer toolkit for GenAI deployments. Python standard
 library only, no API keys, no vendor SDK. It covers the parts of a customer
 deployment that decide whether a pilot survives production: evaluation,
-prompt versioning, observability, readiness, and the paper trail from
-discovery to handoff.
+prompt versioning, observability, readiness, one go or no-go deployment
+gate over those signals, and the paper trail from discovery to handoff.
 
 ## What is inside
 
@@ -15,6 +15,7 @@ discovery to handoff.
 | `traces` | LLM observability trace summarizer: latency percentiles, cost, tokens, and error rate overall and by model, prompt, prompt version, operation, or status |
 | `otel` | OpenTelemetry adapter: OTLP JSON exports (GenAI semantic conventions) converted to trace records, no vendor SDK |
 | `readiness` | Deployment readiness checklist scorer across use case, data, eval, security, reliability, observability, cost, and support |
+| `gate` | Deployment gate: one go or no-go verdict combining readiness, trace, and RAG eval signals against thresholds, failing closed on missing evidence |
 | `templates` | Eight Markdown templates from customer discovery to success review |
 | `synthetic` | Deterministic synthetic data for the demo and tests, labelled synthetic everywhere it appears |
 
@@ -55,6 +56,10 @@ fde-toolkit prompts examples/synthetic-prompt-registry.json diff \
 fde-toolkit readiness --checklist
 fde-toolkit readiness examples/synthetic-readiness-answers.json
 
+# Deployment gate: one verdict from readiness, trace, and RAG signals
+# in a JSON config (exit code 2 = no-go, so CI can gate on it)
+fde-toolkit gate examples/synthetic-gate-config.json
+
 # Templates: list them, or render one into a project folder
 fde-toolkit templates list
 fde-toolkit templates show 01-customer-discovery \
@@ -89,6 +94,16 @@ summary = summarize_traces(
     pricing={"model-a": {"input_per_1m": 3.0, "output_per_1m": 15.0}},
 )
 print(summary["overall"]["latency_ms"]["p95"])
+
+from fde_toolkit import evaluate_gate
+
+gate = evaluate_gate(
+    readiness=score_readiness({"use_case_owner": "done"}),
+    traces=summary,
+    rag=report,
+    thresholds={"max_error_rate": 0.02, "min_traces": 100},
+)
+print(gate["verdict"], gate["reasons"])
 ```
 
 ## Design choices worth knowing
@@ -114,6 +129,14 @@ print(summary["overall"]["latency_ms"]["p95"])
 - Readiness blockers beat the score. A required item marked missing makes
   the verdict `not_ready` even at a 95 percent weighted score. Unanswered
   items count as missing, so an untouched checklist scores zero.
+- The deployment gate fails closed. A missing or empty readiness,
+  trace, or RAG section fails its checks with an explicit reason
+  instead of being skipped, and every check is always reported with
+  its observed value and threshold. Cost completeness is priced
+  traces over all traces and defaults to requiring 1.0, so unpriced
+  traces fail the gate rather than reading as free. The gate only
+  proves the supplied signals met the supplied thresholds; it does
+  not prove the thresholds are right or the deployment is safe.
 - Templates leave unfilled `{{placeholders}}` visible. A half-filled
   deployment doc should look half-filled.
 
@@ -159,6 +182,15 @@ for the item ids.
 Prompt registry file: the JSON written by `PromptRegistry.save`, with
 `prompts` and `evals` lists. See the synthetic example.
 
+Gate config file: a JSON object with `readiness` (a `score_readiness`
+result), `traces` (a `summarize_traces` result), `rag` (an
+`evaluate_rag_dataset` result), and an optional `thresholds` object
+overriding any `GateThresholds` field. Flat aliases such as
+`error_rate`, `p95_latency_ms`, `cost_completeness`, `recall`,
+`faithfulness`, and `citation_coverage` are accepted for hand-written
+configs. Any section may be omitted, but omitted sections fail the
+gate: that is the fail-closed rule working as intended.
+
 ## Tests
 
 ```bash
@@ -173,6 +205,9 @@ Requires Python 3.10 or newer. No runtime dependencies.
   misreadings of a correct context. Pair it with sampled human review.
 - Percentiles are nearest-rank, which is exact for the sample you have and
   makes no claim about the tail beyond it.
+- Gate thresholds are starting points, not standards. Set them with
+  the deployment owner, and raise `min_traces` and `min_rag_cases`
+  so a verdict never rests on a handful of samples.
 - The readiness checklist is a starting point. Add the items your
   regulated customers require, and keep the required flags honest.
 

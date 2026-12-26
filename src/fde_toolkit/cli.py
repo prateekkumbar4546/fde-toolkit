@@ -3,7 +3,8 @@
 Run ``fde-toolkit demo`` for a full tour on synthetic data, or use the
 individual subcommands against real files: a RAG eval JSON file, a
 traces JSONL file, a readiness answers JSON file, a prompt registry
-JSON file, and the Markdown templates.
+JSON file, a deployment gate config JSON file, and the Markdown
+templates.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from pathlib import Path
 from typing import Sequence
 
 from . import __version__
+from .gate import evaluate_gate, format_gate
 from .prompt_registry import PromptRegistry
 from .rag_eval import RagCase, evaluate_rag_dataset
 from .readiness import checklist_as_markdown, format_readiness, score_readiness
@@ -47,6 +49,7 @@ def run_demo(as_json: bool = False) -> dict:
         pricing=SYNTHETIC_PRICING,
     )
     readiness = score_readiness(synthetic_readiness_answers())
+    gate = evaluate_gate(readiness=readiness, traces=traces, rag=rag)
     report = {
         "data_label": SYNTHETIC_LABEL,
         "rag_eval": {
@@ -55,6 +58,7 @@ def run_demo(as_json: bool = False) -> dict:
         "prompt_eval_comparison": comparison,
         "trace_summary": traces,
         "readiness": readiness,
+        "deployment_gate": gate,
         "templates": [row["name"] for row in list_templates()],
     }
     if as_json:
@@ -96,6 +100,12 @@ def run_demo(as_json: bool = False) -> dict:
     print()
     print("== Deployment readiness (synthetic answers) ==")
     print(format_readiness(readiness))
+    print()
+    print("== Deployment gate (synthetic signals) ==")
+    print(format_gate(gate))
+    print("The synthetic set plants a readiness blocker and a weak")
+    print("faithfulness case, so the gate fails. That is the point:")
+    print("missing or weak evidence never reads as a pass.")
     print()
     print("== Templates ==")
     for name in report["templates"]:
@@ -202,6 +212,29 @@ def _cmd_prompts(args: argparse.Namespace) -> int:
     raise AssertionError(args.action)
 
 
+def _cmd_gate(args: argparse.Namespace) -> int:
+    config = json.loads(Path(args.file).read_text(encoding="utf-8"))
+    if not isinstance(config, dict):
+        raise ValueError("gate config must be a JSON object")
+    known = {"readiness", "traces", "trace_summary", "rag", "rag_eval",
+             "thresholds", "_label", "data_label"}
+    unknown = sorted(set(config) - known)
+    if unknown:
+        raise ValueError(f"unknown gate config keys: {', '.join(unknown)}")
+    report = evaluate_gate(
+        readiness=config.get("readiness"),
+        traces=config.get("traces", config.get("trace_summary")),
+        rag=config.get("rag", config.get("rag_eval")),
+        thresholds=config.get("thresholds"),
+    )
+    if args.json:
+        _print_json(report)
+    else:
+        print(format_gate(report))
+    # Exit code 2 signals "no-go" so scripts and CI can gate on it.
+    return 0 if report["passed"] else 2
+
+
 def _cmd_templates(args: argparse.Namespace) -> int:
     if args.action == "list":
         if args.json:
@@ -233,7 +266,7 @@ def build_parser() -> argparse.ArgumentParser:
         description=(
             "Forward deployed engineer toolkit for GenAI: RAG eval, "
             "prompt registry, trace summaries, readiness scoring, "
-            "and deployment templates."
+            "a deployment gate, and deployment templates."
         ),
     )
     parser.add_argument("--version", action="version", version=__version__)
@@ -278,6 +311,19 @@ def build_parser() -> argparse.ArgumentParser:
     prompts.add_argument("--min-cases", type=int, default=20)
     prompts.add_argument("--json", action="store_true")
     prompts.set_defaults(func=_cmd_prompts)
+
+    gate = sub.add_parser(
+        "gate",
+        help="go or no-go verdict from readiness, trace, and RAG signals "
+        "in a JSON config (exit code 2 = no-go)",
+    )
+    gate.add_argument(
+        "file",
+        help="JSON object with readiness, traces, rag, and optional "
+        "thresholds sections",
+    )
+    gate.add_argument("--json", action="store_true")
+    gate.set_defaults(func=_cmd_gate)
 
     templates = sub.add_parser("templates", help="list or render Markdown templates")
     templates.add_argument("action", choices=["list", "show"])
