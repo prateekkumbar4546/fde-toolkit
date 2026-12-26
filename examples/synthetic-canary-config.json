@@ -1,0 +1,41 @@
+{
+  "_label": "Synthetic example data. It does not describe a real deployment.",
+  "baseline": {
+    "rag": {
+      "mean_faithfulness_score": 0.9,
+      "n_cases": 50,
+      "retrieval": {"recall_at_k": {"5": 0.9}}
+    },
+    "traces": {
+      "n_traces": 2000,
+      "overall": {
+        "cost_usd": {"mean": 0.006, "priced_traces": 2000, "unpriced_traces": 0},
+        "error_rate": 0.02,
+        "latency_ms": {"p95": 1800.0},
+        "n": 2000
+      }
+    }
+  },
+  "canary": {
+    "rag": {
+      "mean_faithfulness_score": 0.91,
+      "n_cases": 50,
+      "retrieval": {"recall_at_k": {"5": 0.91}}
+    },
+    "traces": {
+      "n_traces": 500,
+      "overall": {
+        "cost_usd": {"mean": 0.0058, "priced_traces": 500, "unpriced_traces": 0},
+        "error_rate": 0.018,
+        "latency_ms": {"p95": 1750.0},
+        "n": 500
+      }
+    }
+  },
+  "thresholds": {
+    "max_error_rate_delta": 0.01,
+    "rollback_error_rate_delta": 0.03,
+    "min_canary_traces": 100,
+    "min_canary_rag_cases": 20
+  }
+}

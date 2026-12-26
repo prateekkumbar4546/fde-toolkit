@@ -5,7 +5,8 @@ library only, no API keys, no vendor SDK. It covers the parts of a customer
 deployment that decide whether a pilot survives production: evaluation,
 prompt versioning, observability, readiness, one go or no-go deployment
 gate over those signals, a verifiable evidence bundle for each gate
-decision, and the paper trail from discovery to handoff.
+decision, a canary rollout decision once a slice is serving, and the
+paper trail from discovery to handoff.
 
 ## What is inside
 
@@ -18,6 +19,7 @@ decision, and the paper trail from discovery to handoff.
 | `readiness` | Deployment readiness checklist scorer across use case, data, eval, security, reliability, observability, cost, and support |
 | `gate` | Deployment gate: one go or no-go verdict combining readiness, trace, and RAG eval signals against thresholds, failing closed on missing evidence |
 | `evidence` | Gate evidence bundles: inputs, effective thresholds, verdict, and SHA-256 digests in one JSON record, with verification by digest check plus gate recomputation and optional HMAC signing |
+| `canary` | Canary rollout decision: baseline vs canary trace and RAG signals against guardrail deltas (error rate, p95 latency, cost, faithfulness, recall), verdict promote, hold, or rollback, failing closed to hold on missing or undersized evidence |
 | `templates` | Eight Markdown templates from customer discovery to success review |
 | `synthetic` | Deterministic synthetic data for the demo and tests, labelled synthetic everywhere it appears |
 
@@ -75,6 +77,11 @@ BUNDLE_KEY=... fde-toolkit evidence verify bundle.json \
   --signing-key-env BUNDLE_KEY
 # Or in one step: gate --bundle-out bundle.json
 
+# Canary rollout: promote, hold, or roll back from baseline and
+# canary signals in a JSON config
+# (exit code 0 = promote, 2 = hold, 3 = rollback)
+fde-toolkit canary examples/synthetic-canary-config.json
+
 # Templates: list them, or render one into a project folder
 fde-toolkit templates list
 fde-toolkit templates show 01-customer-discovery \
@@ -119,6 +126,15 @@ gate = evaluate_gate(
     thresholds={"max_error_rate": 0.02, "min_traces": 100},
 )
 print(gate["verdict"], gate["reasons"])
+
+from fde_toolkit import evaluate_canary
+
+decision = evaluate_canary(
+    baseline={"traces": summary, "rag": report},
+    canary={"traces": canary_summary, "rag": canary_report},
+    thresholds={"min_canary_traces": 500},
+)
+print(decision["verdict"], decision["reasons"])
 ```
 
 ## Design choices worth knowing
@@ -152,6 +168,20 @@ print(gate["verdict"], gate["reasons"])
   traces fail the gate rather than reading as free. The gate only
   proves the supplied signals met the supplied thresholds; it does
   not prove the thresholds are right or the deployment is safe.
+- The canary decision compares deltas, not absolutes, and each
+  guardrail has two thresholds: crossing the first holds the
+  rollout, crossing the second rolls it back. Error rate,
+  faithfulness, and recall deltas are absolute fractions; latency
+  and cost deltas are relative to the baseline. Missing sections,
+  unusable fields, unpriced traces behind a cost mean, and samples
+  below the configured minimums all fail closed to hold, and a
+  rollback verdict only comes from a guardrail measured on an
+  adequate sample, so a handful of unlucky traces cannot trigger
+  one. It is a heuristic over summary numbers, not a statistical
+  test: it does not model variance, traffic mix shift, or whether
+  the baseline and canary windows are comparable.
+  `eval/run_canary_eval.py` measures the decision rule on seeded
+  synthetic scenarios.
 - Templates leave unfilled `{{placeholders}}` visible. A half-filled
   deployment doc should look half-filled.
 - Evidence bundles make a gate decision auditable after the fact. A
@@ -219,6 +249,14 @@ Evidence bundle file: the JSON written by `evidence build` or
 `evidence verify`; do not edit it by hand, since any edit is exactly
 what verification detects.
 
+Canary config file: a JSON object with `baseline` and `canary`
+sections, each holding `traces` (a `summarize_traces` result) and
+`rag` (an `evaluate_rag_dataset` result), plus an optional
+`thresholds` object overriding any `CanaryThresholds` field. Flat
+aliases accepted by the gate are accepted here too. Any section may
+be omitted, but omitted evidence holds the rollout: that is the
+fail-closed rule working as intended.
+
 Gate config file: a JSON object with `readiness` (a `score_readiness`
 result), `traces` (a `summarize_traces` result), `rag` (an
 `evaluate_rag_dataset` result), and an optional `thresholds` object
@@ -245,6 +283,12 @@ Requires Python 3.10 or newer. No runtime dependencies.
 - Gate thresholds are starting points, not standards. Set them with
   the deployment owner, and raise `min_traces` and `min_rag_cases`
   so a verdict never rests on a handful of samples.
+- Canary deltas are only as meaningful as the windows behind them.
+  A canary slice with different traffic mix, prompt mix, or time of
+  day than the baseline can pass or fail for reasons that have
+  nothing to do with the change being rolled out. Segment the trace
+  summaries before comparing when mix shift is plausible, and set
+  the minimum samples from the traffic volume, not from habit.
 - The readiness checklist is a starting point. Add the items your
   regulated customers require, and keep the required flags honest.
 - An unsigned evidence bundle proves a record was not casually

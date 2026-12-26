@@ -13,6 +13,9 @@ Standard library only. Four working parts:
 - ``evidence``: verifiable evidence bundles recording one gate
   decision, its inputs, thresholds, and digests, with optional HMAC
   signing.
+- ``canary``: canary rollout decision (promote, hold, or roll back)
+  comparing baseline and canary trace and RAG signals against
+  guardrail deltas, failing closed to hold on missing evidence.
 - ``templates``: customer discovery to deployment Markdown templates.
 """
 
@@ -25,6 +28,7 @@ from .evidence import (
     verify_evidence_bundle,
     write_evidence_bundle,
 )
+from .canary import CanaryThresholds, evaluate_canary, format_canary
 from .gate import GateThresholds, evaluate_gate, format_gate
 from .prompt_registry import EvalRun, PromptRegistry, PromptVersion, compare_evals
 from .rag_eval import (
@@ -40,9 +44,10 @@ from .readiness import DEFAULT_CHECKLIST, score_readiness
 from .otel import load_traces_otlp, traces_from_otlp
 from .traces import Trace, load_traces_jsonl, summarize_traces
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 __all__ = [
+    "CanaryThresholds",
     "DEFAULT_CHECKLIST",
     "EvalRun",
     "GateThresholds",
@@ -54,9 +59,11 @@ __all__ = [
     "check_citation_coverage",
     "check_faithfulness",
     "compare_evals",
+    "evaluate_canary",
     "evaluate_gate",
     "evaluate_rag_dataset",
     "evaluate_retrieval",
+    "format_canary",
     "format_gate",
     "load_traces_jsonl",
     "load_traces_otlp",

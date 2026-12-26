@@ -3,7 +3,8 @@
 Run ``fde-toolkit demo`` for a full tour on synthetic data, or use the
 individual subcommands against real files: a RAG eval JSON file, a
 traces JSONL file, a readiness answers JSON file, a prompt registry
-JSON file, a deployment gate config JSON file, and the Markdown
+JSON file, a deployment gate config JSON file, a canary rollout config
+JSON file, and the Markdown
 templates.
 """
 
@@ -25,6 +26,7 @@ from .evidence import (
     verify_evidence_bundle,
     write_evidence_bundle,
 )
+from .canary import evaluate_canary, format_canary
 from .gate import evaluate_gate, format_gate
 from .prompt_registry import PromptRegistry
 from .rag_eval import RagCase, evaluate_rag_dataset
@@ -34,6 +36,7 @@ from .synthetic import (
     SYNTHETIC_PRICING,
     synthetic_rag_cases,
     synthetic_readiness_answers,
+    synthetic_canary_signals,
     synthetic_registry,
     synthetic_traces,
 )
@@ -64,6 +67,7 @@ def run_demo(as_json: bool = False) -> dict:
         metadata={"environment": "synthetic-demo"},
     )
     bundle_check = verify_evidence_bundle(bundle)
+    canary = evaluate_canary(**synthetic_canary_signals())
     report = {
         "data_label": SYNTHETIC_LABEL,
         "rag_eval": {
@@ -79,6 +83,7 @@ def run_demo(as_json: bool = False) -> dict:
             "signed": bundle_check["signed"],
             "bundle_digest": bundle["digests"]["bundle"],
         },
+        "canary_rollout": canary,
         "templates": [row["name"] for row in list_templates()],
     }
     if as_json:
@@ -130,6 +135,11 @@ def run_demo(as_json: bool = False) -> dict:
     print("== Evidence bundle (synthetic signals) ==")
     print(format_evidence_bundle(bundle))
     print(f"  verification: {'valid' if bundle_check['valid'] else 'INVALID'}")
+    print()
+    print("== Canary rollout (synthetic baseline and canary) ==")
+    print(format_canary(canary))
+    print("The synthetic canary is slightly better on every guardrail,")
+    print("so it promotes. Missing or undersized evidence would hold.")
     print()
     print("== Templates ==")
     for name in report["templates"]:
@@ -253,6 +263,49 @@ def _load_gate_config(path: str) -> dict:
     }
 
 
+def _load_canary_config(path: str) -> dict:
+    config = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(config, dict):
+        raise ValueError("canary config must be a JSON object")
+    known = {"baseline", "canary", "baseline_traces", "canary_traces",
+             "baseline_rag", "canary_rag", "thresholds", "_label",
+             "data_label"}
+    unknown = sorted(set(config) - known)
+    if unknown:
+        raise ValueError(
+            f"unknown canary config keys: {', '.join(unknown)}")
+
+    def side(name: str) -> dict:
+        section = config.get(name)
+        if section is None:
+            section = {}
+        if not isinstance(section, dict):
+            raise ValueError(f"canary config {name} must be a JSON object")
+        merged = dict(section)
+        if f"{name}_traces" in config:
+            merged.setdefault("traces", config[f"{name}_traces"])
+        if f"{name}_rag" in config:
+            merged.setdefault("rag", config[f"{name}_rag"])
+        return merged
+
+    return {
+        "baseline": side("baseline"),
+        "canary": side("canary"),
+        "thresholds": config.get("thresholds"),
+    }
+
+
+def _cmd_canary(args: argparse.Namespace) -> int:
+    report = evaluate_canary(**_load_canary_config(args.file))
+    if args.json:
+        _print_json(report)
+    else:
+        print(format_canary(report))
+    # Exit codes let CI tell the three verdicts apart: 0 promote,
+    # 2 hold, 3 roll back.
+    return {"promote": 0, "hold": 2, "rollback": 3}[report["verdict"]]
+
+
 def _signing_key(env_name: str | None) -> str | None:
     """Read a signing key from an environment variable, never argv.
 
@@ -351,7 +404,8 @@ def build_parser() -> argparse.ArgumentParser:
         description=(
             "Forward deployed engineer toolkit for GenAI: RAG eval, "
             "prompt registry, trace summaries, readiness scoring, "
-            "a deployment gate, and deployment templates."
+            "a deployment gate, a canary rollout decision, and "
+            "deployment templates."
         ),
     )
     parser.add_argument("--version", action="version", version=__version__)
@@ -417,6 +471,20 @@ def build_parser() -> argparse.ArgumentParser:
         help="environment variable holding the bundle signing key",
     )
     gate.set_defaults(func=_cmd_gate)
+
+    canary = sub.add_parser(
+        "canary",
+        help="promote, hold, or roll back a canary from baseline and "
+        "canary trace and RAG signals in a JSON config "
+        "(exit code 0 = promote, 2 = hold, 3 = rollback)",
+    )
+    canary.add_argument(
+        "file",
+        help="JSON object with baseline and canary sections (each "
+        "with traces and rag) and optional thresholds",
+    )
+    canary.add_argument("--json", action="store_true")
+    canary.set_defaults(func=_cmd_canary)
 
     evidence = sub.add_parser(
         "evidence",

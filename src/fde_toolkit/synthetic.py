@@ -214,3 +214,40 @@ def synthetic_readiness_answers() -> dict[str, str]:
         "training": "partial",
         "handoff_owner": "done",
     }
+
+
+def synthetic_canary_signals() -> dict:
+    """Baseline and canary summaries for the demo, invented numbers.
+
+    Shaped like ``summarize_traces`` and ``evaluate_rag_dataset``
+    output so the canary decision reads them the same way it reads
+    real summaries. The canary is slightly better on every guardrail,
+    so the demo verdict is promote.
+    """
+
+    def side(n_traces, error_rate, p95, mean_cost, recall, faithfulness):
+        return {
+            "traces": {
+                "n_traces": n_traces,
+                "overall": {
+                    "n": n_traces,
+                    "error_rate": error_rate,
+                    "latency_ms": {"p95": p95},
+                    "cost_usd": {
+                        "mean": mean_cost,
+                        "priced_traces": n_traces,
+                        "unpriced_traces": 0,
+                    },
+                },
+            },
+            "rag": {
+                "n_cases": 50,
+                "retrieval": {"recall_at_k": {"5": recall}},
+                "mean_faithfulness_score": faithfulness,
+            },
+        }
+
+    return {
+        "baseline": side(2000, 0.020, 1800.0, 0.0060, 0.90, 0.90),
+        "canary": side(500, 0.018, 1750.0, 0.0058, 0.91, 0.91),
+    }

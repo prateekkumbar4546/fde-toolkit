@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.5.0 - 2026-12-26
+
+Canary rollout decision. The deployment gate says whether a change
+may go live; nothing said what to do once a canary slice is serving
+and its numbers start coming in next to the baseline.
+
+- New `fde_toolkit.canary` module. `evaluate_canary` compares
+  baseline and canary signals in the shapes the toolkit already
+  produces (a `summarize_traces` summary and an
+  `evaluate_rag_dataset` report per side, flat aliases accepted)
+  against guardrail deltas: error rate, p95 latency, mean cost per
+  trace, faithfulness, and recall at k. Error rate, faithfulness,
+  and recall deltas are absolute fractions; latency and cost deltas
+  are relative to the baseline. Each guardrail has a hold threshold
+  and a rollback threshold, and every guardrail is always reported
+  with baseline, canary, delta, both thresholds, status, and a
+  reason. Sample sizes are guardrails of their own, per side.
+- The verdict fails closed to hold. A missing section, a missing or
+  unusable field, an out of range rate, unpriced traces behind a
+  cost mean, a zero baseline behind a relative delta, or a sample
+  below the configured minimum all hold with an explicit reason
+  instead of promoting. Rollback only comes from a guardrail breach
+  measured on an adequate sample, so a severe error delta on a
+  handful of canary traces holds rather than rolling back on noise.
+  A severe breach on an adequate sample still rolls back even when
+  another evidence family is missing. This is a heuristic over
+  summary numbers, not a statistical test: no variance, traffic mix,
+  or window comparability modelling, and the docs say so.
+- CLI: `fde-toolkit canary <config.json>` reading baseline, canary,
+  and optional thresholds sections; exit code 0 means promote, 2
+  means hold, 3 means rollback, so CI can tell the verdicts apart.
+  The demo now includes the canary decision over synthetic baseline
+  and canary summaries, where it promotes. Synthetic canary config
+  example under `examples/`.
+- New seeded eval, `eval/run_canary_eval.py`: 12 families, 40
+  synthetic scenarios each, seed 42. Clean canaries promote 40/40.
+  Mild error, latency, and recall regressions hold 40/40 each.
+  Severe error, latency, cost, and faithfulness regressions roll
+  back 40/40 each. Undersized canaries hold 40/40, including a
+  severe error delta on 20 traces, which holds 40/40 rather than
+  rolling back on noise. Missing evidence holds 40/40, and missing
+  RAG evidence next to a severe error regression still rolls back
+  40/40. Synthetic templates only; counts describe the decision
+  rule, not real traffic.
+- Test suite grows from 141 to 176 tests.
+
 ## 0.4.0 - 2026-12-26
 
 Gate evidence bundles. A gate verdict quoted in a handoff doc could
