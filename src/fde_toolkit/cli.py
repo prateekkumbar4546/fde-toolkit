@@ -4,7 +4,8 @@ Run ``fde-toolkit demo`` for a full tour on synthetic data, or use the
 individual subcommands against real files: a RAG eval JSON file, a
 traces JSONL file, a readiness answers JSON file, a prompt registry
 JSON file, a deployment gate config JSON file, a canary rollout config
-JSON file, a shadow comparison config JSON file, and the Markdown
+JSON file, a shadow comparison config JSON file, an inference
+budget config JSON file, and the Markdown
 templates.
 """
 
@@ -27,17 +28,21 @@ from .evidence import (
     write_evidence_bundle,
 )
 from .canary import evaluate_canary, format_canary
+from .inference_budget import evaluate_inference_budget, format_inference_budget
 from .shadow import evaluate_shadow, format_shadow
 from .gate import evaluate_gate, format_gate
 from .prompt_registry import PromptRegistry
 from .rag_eval import RagCase, evaluate_rag_dataset
 from .readiness import checklist_as_markdown, format_readiness, score_readiness
 from .synthetic import (
+    SYNTHETIC_INFERENCE_PRICING,
     SYNTHETIC_LABEL,
     SYNTHETIC_PRICING,
     synthetic_rag_cases,
     synthetic_readiness_answers,
     synthetic_canary_signals,
+    synthetic_inference_records,
+    synthetic_inference_thresholds,
     synthetic_shadow_pairs,
     synthetic_registry,
     synthetic_traces,
@@ -71,6 +76,11 @@ def run_demo(as_json: bool = False) -> dict:
     bundle_check = verify_evidence_bundle(bundle)
     canary = evaluate_canary(**synthetic_canary_signals())
     shadow = evaluate_shadow(pairs=synthetic_shadow_pairs())
+    inference_budget = evaluate_inference_budget(
+        synthetic_inference_records(),
+        synthetic_inference_thresholds(),
+        SYNTHETIC_INFERENCE_PRICING,
+    )
     report = {
         "data_label": SYNTHETIC_LABEL,
         "rag_eval": {
@@ -88,6 +98,7 @@ def run_demo(as_json: bool = False) -> dict:
         },
         "canary_rollout": canary,
         "shadow_comparison": shadow,
+        "inference_budget": inference_budget,
         "templates": [row["name"] for row in list_templates()],
     }
     if as_json:
@@ -150,6 +161,12 @@ def run_demo(as_json: bool = False) -> dict:
     print("The synthetic candidate is non-inferior on every paired")
     print("guardrail, so it advances. An interval straddling a margin")
     print("would hold for more shadow traffic instead of guessing.")
+    print()
+    print("== Inference budget gate (synthetic candidate records) ==")
+    print(format_inference_budget(inference_budget))
+    print("The synthetic candidate clears every budget with its whole")
+    print("interval inside it. An interval straddling a budget would")
+    print("hold for more records instead of guessing.")
     print()
     print("== Templates ==")
     for name in report["templates"]:
@@ -353,6 +370,40 @@ def _cmd_shadow(args: argparse.Namespace) -> int:
     return {"advance": 0, "hold": 2, "reject": 3}[report["verdict"]]
 
 
+def _load_inference_budget_config(path: str) -> dict:
+    config = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(config, dict):
+        raise ValueError("inference budget config must be a JSON object")
+    known = {"records", "thresholds", "pricing", "_label", "data_label"}
+    unknown = sorted(set(config) - known)
+    if unknown:
+        raise ValueError(
+            f"unknown inference budget config keys: {', '.join(unknown)}")
+    if "records" in config and not isinstance(config["records"], list):
+        raise ValueError("inference budget config records must be a JSON list")
+    if "pricing" in config and not isinstance(config["pricing"], dict):
+        raise ValueError(
+            "inference budget config pricing must be a JSON object")
+    return {
+        "records": config.get("records"),
+        "thresholds": config.get("thresholds"),
+        "pricing": config.get("pricing"),
+    }
+
+
+def _cmd_inference_budget(args: argparse.Namespace) -> int:
+    report = evaluate_inference_budget(
+        **_load_inference_budget_config(args.file))
+    if args.json:
+        _print_json(report)
+    else:
+        print(format_inference_budget(report))
+    # Exit codes let CI tell the three verdicts apart: 0 within
+    # budget, 2 hold, 3 over budget.
+    return {"within_budget": 0, "hold": 2,
+            "over_budget": 3}[report["verdict"]]
+
+
 def _signing_key(env_name: str | None) -> str | None:
     """Read a signing key from an environment variable, never argv.
 
@@ -452,7 +503,8 @@ def build_parser() -> argparse.ArgumentParser:
             "Forward deployed engineer toolkit for GenAI: RAG eval, "
             "prompt registry, trace summaries, readiness scoring, "
             "a deployment gate, a canary rollout decision, a shadow "
-            "mode comparison, and deployment templates."
+            "mode comparison, an inference budget gate, and "
+            "deployment templates."
         ),
     )
     parser.add_argument("--version", action="version", version=__version__)
@@ -546,6 +598,20 @@ def build_parser() -> argparse.ArgumentParser:
     )
     shadow.add_argument("--json", action="store_true")
     shadow.set_defaults(func=_cmd_shadow)
+
+    inference_budget = sub.add_parser(
+        "inference-budget",
+        help="within budget, hold, or over budget for a candidate "
+        "model from per task records in a JSON config "
+        "(exit code 0 = within budget, 2 = hold, 3 = over budget)",
+    )
+    inference_budget.add_argument(
+        "file",
+        help="JSON object with a records list, optional thresholds "
+        "(the budgets), and an optional pricing table",
+    )
+    inference_budget.add_argument("--json", action="store_true")
+    inference_budget.set_defaults(func=_cmd_inference_budget)
 
     evidence = sub.add_parser(
         "evidence",

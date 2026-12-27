@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fde-toolkit"
-version = "0.6.0"
-description = "Forward deployed engineer toolkit for GenAI: RAG eval, prompt registry, trace summaries, readiness scoring, a deployment gate, verifiable evidence bundles, a canary rollout decision, a shadow mode comparison with paired statistical guardrails, and deployment templates"
+version = "0.7.0"
+description = "Forward deployed engineer toolkit for GenAI: RAG eval, prompt registry, trace summaries, readiness scoring, a deployment gate, verifiable evidence bundles, a canary rollout decision, a shadow mode comparison with paired statistical guardrails, an inference budget gate for model swaps, and deployment templates"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }

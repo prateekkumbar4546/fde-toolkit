@@ -19,6 +19,10 @@ Standard library only. Four working parts:
 - ``shadow``: shadow mode comparison (advance, hold, or reject) on
   paired baseline and candidate records, with confidence intervals
   on the paired differences against non-inferiority margins.
+- ``inference_budget``: inference budget gate (within budget, hold,
+  or over budget) on per task candidate records: cost per successful
+  task, p95 latency, token means, KV cache hit rate, and success
+  rate against absolute budgets, each with a confidence interval.
 - ``templates``: customer discovery to deployment Markdown templates.
 """
 
@@ -32,6 +36,11 @@ from .evidence import (
     write_evidence_bundle,
 )
 from .canary import CanaryThresholds, evaluate_canary, format_canary
+from .inference_budget import (
+    InferenceBudgetThresholds,
+    evaluate_inference_budget,
+    format_inference_budget,
+)
 from .shadow import ShadowThresholds, evaluate_shadow, format_shadow
 from .gate import GateThresholds, evaluate_gate, format_gate
 from .prompt_registry import EvalRun, PromptRegistry, PromptVersion, compare_evals
@@ -48,10 +57,11 @@ from .readiness import DEFAULT_CHECKLIST, score_readiness
 from .otel import load_traces_otlp, traces_from_otlp
 from .traces import Trace, load_traces_jsonl, summarize_traces
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 __all__ = [
     "CanaryThresholds",
+    "InferenceBudgetThresholds",
     "ShadowThresholds",
     "DEFAULT_CHECKLIST",
     "EvalRun",
@@ -67,11 +77,13 @@ __all__ = [
     "evaluate_canary",
     "evaluate_shadow",
     "evaluate_gate",
+    "evaluate_inference_budget",
     "evaluate_rag_dataset",
     "evaluate_retrieval",
     "format_canary",
     "format_shadow",
     "format_gate",
+    "format_inference_budget",
     "load_traces_jsonl",
     "load_traces_otlp",
     "mean_reciprocal_rank",

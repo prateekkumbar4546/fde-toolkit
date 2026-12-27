@@ -6,8 +6,10 @@ deployment that decide whether a pilot survives production: evaluation,
 prompt versioning, observability, readiness, one go or no-go deployment
 gate over those signals, a verifiable evidence bundle for each gate
 decision, a shadow mode comparison before a candidate serves anyone,
-a canary rollout decision once a slice is serving, and the paper
-trail from discovery to handoff.
+an inference budget gate that prices a candidate model against
+absolute cost, latency, token, and KV cache budgets, a canary
+rollout decision once a slice is serving, and the paper trail from
+discovery to handoff.
 
 ## What is inside
 
@@ -21,6 +23,7 @@ trail from discovery to handoff.
 | `gate` | Deployment gate: one go or no-go verdict combining readiness, trace, and RAG eval signals against thresholds, failing closed on missing evidence |
 | `evidence` | Gate evidence bundles: inputs, effective thresholds, verdict, and SHA-256 digests in one JSON record, with verification by digest check plus gate recomputation and optional HMAC signing |
 | `shadow` | Shadow mode comparison: baseline and candidate records paired by request id, confidence intervals on the paired differences (error rate, latency, cost, quality) against non-inferiority margins, verdict advance, hold, or reject; an interval straddling a margin holds for more shadow traffic instead of guessing |
+| `inference_budget` | Inference budget gate: per task candidate records against absolute budgets (cost per successful task, p95 latency, mean total and output tokens, KV cache hit rate floor, success rate floor), each judged by confidence interval, verdict within budget, hold, or over budget; budgets have no defaults and a run with none set holds instead of passing vacuously |
 | `canary` | Canary rollout decision: baseline vs canary trace and RAG signals against guardrail deltas (error rate, p95 latency, cost, faithfulness, recall), verdict promote, hold, or rollback, failing closed to hold on missing or undersized evidence |
 | `templates` | Eight Markdown templates from customer discovery to success review |
 | `synthetic` | Deterministic synthetic data for the demo and tests, labelled synthetic everywhere it appears |
@@ -84,6 +87,11 @@ BUNDLE_KEY=... fde-toolkit evidence verify bundle.json \
 # (exit code 0 = advance, 2 = hold, 3 = reject)
 fde-toolkit shadow examples/synthetic-shadow-config.json
 
+# Inference budget gate: within budget, hold, or over budget for a
+# candidate model from per task records, budgets, and pricing
+# (exit code 0 = within budget, 2 = hold, 3 = over budget)
+fde-toolkit inference-budget examples/synthetic-inference-budget-config.json
+
 # Canary rollout: promote, hold, or roll back from baseline and
 # canary signals in a JSON config
 # (exit code 0 = promote, 2 = hold, 3 = rollback)
@@ -142,6 +150,21 @@ shadow = evaluate_shadow(
     thresholds={"min_pairs": 500, "max_error_rate_delta": 0.005},
 )
 print(shadow["verdict"], shadow["reasons"])
+
+from fde_toolkit import evaluate_inference_budget
+
+budget = evaluate_inference_budget(
+    records=candidate_records,  # one record per task attempt
+    thresholds={
+        "max_cost_per_successful_task_usd": 0.006,
+        "max_p95_latency_ms": 2200,
+        "min_kv_cache_hit_rate": 0.55,
+        "min_success_rate": 0.95,
+    },
+    pricing={"input_per_1m": 0.8, "cached_input_per_1m": 0.2,
+             "output_per_1m": 4.0},
+)
+print(budget["verdict"], budget["summary"])
 
 from fde_toolkit import evaluate_canary
 
@@ -218,6 +241,28 @@ print(decision["verdict"], decision["reasons"])
   confidence optimistic; the docs in the module say so plainly.
   `eval/run_shadow_eval.py` measures the decision rule on seeded
   synthetic scenarios, including both straddle cases.
+- The inference budget gate is absolute where shadow and canary
+  are relative. Cost is per successful task: failed attempts stay
+  in the numerator and only successes count in the denominator, so
+  a candidate that is cheap because it fails does not look
+  efficient, and the success rate floor guards the same trick from
+  the other side. KV cache hit rate is token weighted (cached
+  input tokens over input tokens), so many small cached prompts
+  cannot hide one huge uncached one, and cached tokens are billed
+  at the cached price only when the price table gives one; a table
+  without a cache price never invents a discount. Every budget is
+  judged by confidence interval (delta method for the two ratios,
+  order statistics for p95, Wilson for success rate): the whole
+  interval inside the budget passes, entirely beyond it fails, and
+  straddling it holds for more records. Budgets have no defaults,
+  because an absolute dollar or millisecond figure belongs to the
+  deployment, and a run with no budget set holds instead of
+  passing vacuously. Duplicate task ids, cached tokens above
+  input tokens, unknowable success, partial field coverage, and
+  unpriced records all hold, and integrity holds outrank an over
+  budget verdict. `eval/run_inference_budget_eval.py` measures the
+  decision rule on seeded synthetic scenarios, including a bimodal
+  cost distribution whose mean sits on the budget.
 - Templates leave unfilled `{{placeholders}}` visible. A half-filled
   deployment doc should look half-filled.
 - Evidence bundles make a gate decision auditable after the fact. A
@@ -295,6 +340,19 @@ and `quality` (a 0 to 1 per request score, for example
 faithfulness). Missing fields and partial coverage hold the verdict:
 that is the fail-closed rule working as intended.
 
+Inference budget config file: a JSON object with `records` (one
+object per task attempt: `success` or `error` or `status`,
+`latency_ms`, `input_tokens`, `output_tokens`, `cached_tokens` for
+input tokens served from the KV cache, optional `task_id`, and
+either `cost_usd` or tokens priced by the table), an optional
+`thresholds` object overriding any `InferenceBudgetThresholds`
+field (the budgets; unset budgets are not checked, and none set
+holds), and an optional `pricing` object: one flat row with
+`input_per_1m`, `output_per_1m`, and optional
+`cached_input_per_1m`, or a per model table keyed by each record
+`model` field. Unpriced records hold the cost check: they are
+never treated as free.
+
 Canary config file: a JSON object with `baseline` and `canary`
 sections, each holding `traces` (a `summarize_traces` result) and
 `rag` (an `evaluate_rag_dataset` result), plus an optional
@@ -343,6 +401,13 @@ Requires Python 3.10 or newer. No runtime dependencies.
   the minimum pairs before looking at the verdict, and do not keep
   re-checking until it advances; that peeking spends the confidence
   the interval claims.
+- Inference budget intervals are approximations with no multiple
+  comparison correction, and cost is only as honest as the price
+  table: fixed serving cost, retries outside the records, and
+  discounts not in the table are excluded. A cache hit says tokens
+  were reused, not that reuse was correct; a stale prefix can hit
+  the cache and still be wrong. Set the budgets before looking at
+  the verdict, and do not keep re-checking until it passes.
 - The readiness checklist is a starting point. Add the items your
   regulated customers require, and keep the required flags honest.
 - An unsigned evidence bundle proves a record was not casually

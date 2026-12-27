@@ -285,3 +285,48 @@ def synthetic_shadow_pairs(n: int = 400, seed: int = 7) -> list[dict]:
             },
         })
     return pairs
+
+
+SYNTHETIC_INFERENCE_PRICING = {
+    "input_per_1m": 0.80,
+    "cached_input_per_1m": 0.20,
+    "output_per_1m": 4.00,
+}
+
+
+def synthetic_inference_records(n: int = 400, seed: int = 11) -> list[dict]:
+    """Per task candidate records for the budget gate, invented numbers.
+
+    A long shared prefix means most input tokens are served from the
+    KV cache, output stays short, and about 2 percent of tasks fail,
+    so the demo verdict is within budget under the synthetic budgets
+    below. Prices are invented too; see SYNTHETIC_INFERENCE_PRICING.
+    """
+    rng = random.Random(seed)
+    records = []
+    for index in range(n):
+        input_tokens = int(rng.uniform(2400, 3600))
+        cached_tokens = int(input_tokens * rng.uniform(0.62, 0.78))
+        records.append({
+            "task_id": f"syn-task-{index:04d}",
+            "model": "model-b",
+            "success": rng.random() >= 0.02,
+            "latency_ms": round(rng.uniform(700, 1900), 1),
+            "input_tokens": input_tokens,
+            "output_tokens": int(rng.uniform(250, 550)),
+            "cached_tokens": cached_tokens,
+        })
+    return records
+
+
+def synthetic_inference_thresholds() -> dict:
+    """Budgets the synthetic candidate clears, invented numbers."""
+    return {
+        "max_cost_per_successful_task_usd": 0.006,
+        "max_p95_latency_ms": 2200.0,
+        "max_mean_total_tokens": 3800.0,
+        "max_mean_output_tokens": 500.0,
+        "min_kv_cache_hit_rate": 0.55,
+        "min_success_rate": 0.95,
+        "min_records": 200,
+    }

@@ -1,0 +1,1099 @@
+{
+  "_label": "SYNTHETIC DATA (invented for demo purposes, not a real system)",
+  "records": [
+    {
+      "task_id": "syn-task-0000",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1258.8,
+      "input_tokens": 2942,
+      "output_tokens": 402,
+      "cached_tokens": 2087
+    },
+    {
+      "task_id": "syn-task-0001",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1455.9,
+      "input_tokens": 3104,
+      "output_tokens": 487,
+      "cached_tokens": 2016
+    },
+    {
+      "task_id": "syn-task-0002",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1671.6,
+      "input_tokens": 2512,
+      "output_tokens": 458,
+      "cached_tokens": 1679
+    },
+    {
+      "task_id": "syn-task-0003",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1484.7,
+      "input_tokens": 2450,
+      "output_tokens": 434,
+      "cached_tokens": 1904
+    },
+    {
+      "task_id": "syn-task-0004",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 771.5,
+      "input_tokens": 2588,
+      "output_tokens": 307,
+      "cached_tokens": 1610
+    },
+    {
+      "task_id": "syn-task-0005",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1228.6,
+      "input_tokens": 2690,
+      "output_tokens": 502,
+      "cached_tokens": 1680
+    },
+    {
+      "task_id": "syn-task-0006",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1494.9,
+      "input_tokens": 3022,
+      "output_tokens": 387,
+      "cached_tokens": 2183
+    },
+    {
+      "task_id": "syn-task-0007",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1708.3,
+      "input_tokens": 2733,
+      "output_tokens": 462,
+      "cached_tokens": 2130
+    },
+    {
+      "task_id": "syn-task-0008",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 784.3,
+      "input_tokens": 2778,
+      "output_tokens": 479,
+      "cached_tokens": 1824
+    },
+    {
+      "task_id": "syn-task-0009",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1849.7,
+      "input_tokens": 2880,
+      "output_tokens": 504,
+      "cached_tokens": 2175
+    },
+    {
+      "task_id": "syn-task-0010",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1264.0,
+      "input_tokens": 2400,
+      "output_tokens": 544,
+      "cached_tokens": 1568
+    },
+    {
+      "task_id": "syn-task-0011",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1634.2,
+      "input_tokens": 2876,
+      "output_tokens": 330,
+      "cached_tokens": 1816
+    },
+    {
+      "task_id": "syn-task-0012",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1609.6,
+      "input_tokens": 2504,
+      "output_tokens": 285,
+      "cached_tokens": 1685
+    },
+    {
+      "task_id": "syn-task-0013",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1656.4,
+      "input_tokens": 2695,
+      "output_tokens": 303,
+      "cached_tokens": 1714
+    },
+    {
+      "task_id": "syn-task-0014",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1578.3,
+      "input_tokens": 3071,
+      "output_tokens": 289,
+      "cached_tokens": 2123
+    },
+    {
+      "task_id": "syn-task-0015",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 955.4,
+      "input_tokens": 3172,
+      "output_tokens": 330,
+      "cached_tokens": 2025
+    },
+    {
+      "task_id": "syn-task-0016",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1761.8,
+      "input_tokens": 3565,
+      "output_tokens": 313,
+      "cached_tokens": 2668
+    },
+    {
+      "task_id": "syn-task-0017",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 820.4,
+      "input_tokens": 2873,
+      "output_tokens": 546,
+      "cached_tokens": 2173
+    },
+    {
+      "task_id": "syn-task-0018",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1094.7,
+      "input_tokens": 2655,
+      "output_tokens": 338,
+      "cached_tokens": 1755
+    },
+    {
+      "task_id": "syn-task-0019",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 991.6,
+      "input_tokens": 2488,
+      "output_tokens": 430,
+      "cached_tokens": 1578
+    },
+    {
+      "task_id": "syn-task-0020",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1280.5,
+      "input_tokens": 2846,
+      "output_tokens": 422,
+      "cached_tokens": 1970
+    },
+    {
+      "task_id": "syn-task-0021",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1790.1,
+      "input_tokens": 3439,
+      "output_tokens": 495,
+      "cached_tokens": 2232
+    },
+    {
+      "task_id": "syn-task-0022",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1828.5,
+      "input_tokens": 2699,
+      "output_tokens": 308,
+      "cached_tokens": 1755
+    },
+    {
+      "task_id": "syn-task-0023",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1205.7,
+      "input_tokens": 3540,
+      "output_tokens": 281,
+      "cached_tokens": 2694
+    },
+    {
+      "task_id": "syn-task-0024",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1545.5,
+      "input_tokens": 2446,
+      "output_tokens": 327,
+      "cached_tokens": 1893
+    },
+    {
+      "task_id": "syn-task-0025",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 910.5,
+      "input_tokens": 3388,
+      "output_tokens": 466,
+      "cached_tokens": 2423
+    },
+    {
+      "task_id": "syn-task-0026",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1722.9,
+      "input_tokens": 2482,
+      "output_tokens": 434,
+      "cached_tokens": 1629
+    },
+    {
+      "task_id": "syn-task-0027",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 719.9,
+      "input_tokens": 2736,
+      "output_tokens": 330,
+      "cached_tokens": 2097
+    },
+    {
+      "task_id": "syn-task-0028",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1142.5,
+      "input_tokens": 2934,
+      "output_tokens": 421,
+      "cached_tokens": 1847
+    },
+    {
+      "task_id": "syn-task-0029",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1876.6,
+      "input_tokens": 2557,
+      "output_tokens": 447,
+      "cached_tokens": 1733
+    },
+    {
+      "task_id": "syn-task-0030",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 742.1,
+      "input_tokens": 3229,
+      "output_tokens": 255,
+      "cached_tokens": 2303
+    },
+    {
+      "task_id": "syn-task-0031",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 725.5,
+      "input_tokens": 3492,
+      "output_tokens": 440,
+      "cached_tokens": 2556
+    },
+    {
+      "task_id": "syn-task-0032",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1899.2,
+      "input_tokens": 2978,
+      "output_tokens": 272,
+      "cached_tokens": 2194
+    },
+    {
+      "task_id": "syn-task-0033",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1584.5,
+      "input_tokens": 3055,
+      "output_tokens": 461,
+      "cached_tokens": 2254
+    },
+    {
+      "task_id": "syn-task-0034",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1522.2,
+      "input_tokens": 3351,
+      "output_tokens": 520,
+      "cached_tokens": 2568
+    },
+    {
+      "task_id": "syn-task-0035",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1736.2,
+      "input_tokens": 3445,
+      "output_tokens": 421,
+      "cached_tokens": 2365
+    },
+    {
+      "task_id": "syn-task-0036",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1430.6,
+      "input_tokens": 3149,
+      "output_tokens": 274,
+      "cached_tokens": 2145
+    },
+    {
+      "task_id": "syn-task-0037",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1573.8,
+      "input_tokens": 3167,
+      "output_tokens": 366,
+      "cached_tokens": 2466
+    },
+    {
+      "task_id": "syn-task-0038",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1706.0,
+      "input_tokens": 3282,
+      "output_tokens": 275,
+      "cached_tokens": 2339
+    },
+    {
+      "task_id": "syn-task-0039",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1277.1,
+      "input_tokens": 3300,
+      "output_tokens": 319,
+      "cached_tokens": 2061
+    },
+    {
+      "task_id": "syn-task-0040",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1804.6,
+      "input_tokens": 3238,
+      "output_tokens": 326,
+      "cached_tokens": 2265
+    },
+    {
+      "task_id": "syn-task-0041",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 943.1,
+      "input_tokens": 2413,
+      "output_tokens": 300,
+      "cached_tokens": 1612
+    },
+    {
+      "task_id": "syn-task-0042",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1770.1,
+      "input_tokens": 3486,
+      "output_tokens": 348,
+      "cached_tokens": 2529
+    },
+    {
+      "task_id": "syn-task-0043",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1667.2,
+      "input_tokens": 3199,
+      "output_tokens": 524,
+      "cached_tokens": 2084
+    },
+    {
+      "task_id": "syn-task-0044",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1079.8,
+      "input_tokens": 3456,
+      "output_tokens": 290,
+      "cached_tokens": 2355
+    },
+    {
+      "task_id": "syn-task-0045",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1553.5,
+      "input_tokens": 2995,
+      "output_tokens": 535,
+      "cached_tokens": 2258
+    },
+    {
+      "task_id": "syn-task-0046",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1030.2,
+      "input_tokens": 2732,
+      "output_tokens": 314,
+      "cached_tokens": 1767
+    },
+    {
+      "task_id": "syn-task-0047",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1078.4,
+      "input_tokens": 2896,
+      "output_tokens": 501,
+      "cached_tokens": 2085
+    },
+    {
+      "task_id": "syn-task-0048",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 737.8,
+      "input_tokens": 3578,
+      "output_tokens": 511,
+      "cached_tokens": 2477
+    },
+    {
+      "task_id": "syn-task-0049",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1070.8,
+      "input_tokens": 2449,
+      "output_tokens": 487,
+      "cached_tokens": 1796
+    },
+    {
+      "task_id": "syn-task-0050",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 729.7,
+      "input_tokens": 2422,
+      "output_tokens": 498,
+      "cached_tokens": 1554
+    },
+    {
+      "task_id": "syn-task-0051",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1455.0,
+      "input_tokens": 2684,
+      "output_tokens": 383,
+      "cached_tokens": 1724
+    },
+    {
+      "task_id": "syn-task-0052",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1850.2,
+      "input_tokens": 3155,
+      "output_tokens": 455,
+      "cached_tokens": 2286
+    },
+    {
+      "task_id": "syn-task-0053",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 712.9,
+      "input_tokens": 2639,
+      "output_tokens": 391,
+      "cached_tokens": 1836
+    },
+    {
+      "task_id": "syn-task-0054",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1114.9,
+      "input_tokens": 3257,
+      "output_tokens": 459,
+      "cached_tokens": 2112
+    },
+    {
+      "task_id": "syn-task-0055",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1172.2,
+      "input_tokens": 3024,
+      "output_tokens": 487,
+      "cached_tokens": 2172
+    },
+    {
+      "task_id": "syn-task-0056",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1566.9,
+      "input_tokens": 3487,
+      "output_tokens": 288,
+      "cached_tokens": 2210
+    },
+    {
+      "task_id": "syn-task-0057",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1152.2,
+      "input_tokens": 2944,
+      "output_tokens": 420,
+      "cached_tokens": 2119
+    },
+    {
+      "task_id": "syn-task-0058",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1256.4,
+      "input_tokens": 3455,
+      "output_tokens": 445,
+      "cached_tokens": 2582
+    },
+    {
+      "task_id": "syn-task-0059",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1469.9,
+      "input_tokens": 2645,
+      "output_tokens": 465,
+      "cached_tokens": 1945
+    },
+    {
+      "task_id": "syn-task-0060",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1872.8,
+      "input_tokens": 2655,
+      "output_tokens": 411,
+      "cached_tokens": 2028
+    },
+    {
+      "task_id": "syn-task-0061",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1726.9,
+      "input_tokens": 3348,
+      "output_tokens": 354,
+      "cached_tokens": 2247
+    },
+    {
+      "task_id": "syn-task-0062",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1621.9,
+      "input_tokens": 2499,
+      "output_tokens": 396,
+      "cached_tokens": 1725
+    },
+    {
+      "task_id": "syn-task-0063",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1659.8,
+      "input_tokens": 2434,
+      "output_tokens": 301,
+      "cached_tokens": 1824
+    },
+    {
+      "task_id": "syn-task-0064",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 878.4,
+      "input_tokens": 2802,
+      "output_tokens": 404,
+      "cached_tokens": 2090
+    },
+    {
+      "task_id": "syn-task-0065",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1834.9,
+      "input_tokens": 3268,
+      "output_tokens": 397,
+      "cached_tokens": 2465
+    },
+    {
+      "task_id": "syn-task-0066",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1332.0,
+      "input_tokens": 3538,
+      "output_tokens": 337,
+      "cached_tokens": 2242
+    },
+    {
+      "task_id": "syn-task-0067",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1712.3,
+      "input_tokens": 3274,
+      "output_tokens": 417,
+      "cached_tokens": 2364
+    },
+    {
+      "task_id": "syn-task-0068",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1780.6,
+      "input_tokens": 2774,
+      "output_tokens": 312,
+      "cached_tokens": 1889
+    },
+    {
+      "task_id": "syn-task-0069",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1387.6,
+      "input_tokens": 3420,
+      "output_tokens": 310,
+      "cached_tokens": 2650
+    },
+    {
+      "task_id": "syn-task-0070",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 733.3,
+      "input_tokens": 3043,
+      "output_tokens": 540,
+      "cached_tokens": 2131
+    },
+    {
+      "task_id": "syn-task-0071",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1375.4,
+      "input_tokens": 3019,
+      "output_tokens": 397,
+      "cached_tokens": 2065
+    },
+    {
+      "task_id": "syn-task-0072",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1196.5,
+      "input_tokens": 3229,
+      "output_tokens": 537,
+      "cached_tokens": 2036
+    },
+    {
+      "task_id": "syn-task-0073",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 852.4,
+      "input_tokens": 3508,
+      "output_tokens": 380,
+      "cached_tokens": 2326
+    },
+    {
+      "task_id": "syn-task-0074",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1080.7,
+      "input_tokens": 3378,
+      "output_tokens": 307,
+      "cached_tokens": 2581
+    },
+    {
+      "task_id": "syn-task-0075",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1635.1,
+      "input_tokens": 3141,
+      "output_tokens": 256,
+      "cached_tokens": 2412
+    },
+    {
+      "task_id": "syn-task-0076",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1086.5,
+      "input_tokens": 2632,
+      "output_tokens": 356,
+      "cached_tokens": 1727
+    },
+    {
+      "task_id": "syn-task-0077",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 847.3,
+      "input_tokens": 3143,
+      "output_tokens": 403,
+      "cached_tokens": 2001
+    },
+    {
+      "task_id": "syn-task-0078",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1224.1,
+      "input_tokens": 2700,
+      "output_tokens": 362,
+      "cached_tokens": 1759
+    },
+    {
+      "task_id": "syn-task-0079",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 945.1,
+      "input_tokens": 2896,
+      "output_tokens": 439,
+      "cached_tokens": 2040
+    },
+    {
+      "task_id": "syn-task-0080",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1434.1,
+      "input_tokens": 3166,
+      "output_tokens": 507,
+      "cached_tokens": 2231
+    },
+    {
+      "task_id": "syn-task-0081",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1783.2,
+      "input_tokens": 2679,
+      "output_tokens": 344,
+      "cached_tokens": 1978
+    },
+    {
+      "task_id": "syn-task-0082",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1898.0,
+      "input_tokens": 2777,
+      "output_tokens": 516,
+      "cached_tokens": 2131
+    },
+    {
+      "task_id": "syn-task-0083",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1011.4,
+      "input_tokens": 2560,
+      "output_tokens": 279,
+      "cached_tokens": 1685
+    },
+    {
+      "task_id": "syn-task-0084",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 851.2,
+      "input_tokens": 3398,
+      "output_tokens": 370,
+      "cached_tokens": 2335
+    },
+    {
+      "task_id": "syn-task-0085",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1518.9,
+      "input_tokens": 3222,
+      "output_tokens": 523,
+      "cached_tokens": 2006
+    },
+    {
+      "task_id": "syn-task-0086",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1609.8,
+      "input_tokens": 3562,
+      "output_tokens": 400,
+      "cached_tokens": 2274
+    },
+    {
+      "task_id": "syn-task-0087",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 827.4,
+      "input_tokens": 3222,
+      "output_tokens": 261,
+      "cached_tokens": 2095
+    },
+    {
+      "task_id": "syn-task-0088",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 875.9,
+      "input_tokens": 3062,
+      "output_tokens": 305,
+      "cached_tokens": 2150
+    },
+    {
+      "task_id": "syn-task-0089",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1812.3,
+      "input_tokens": 2644,
+      "output_tokens": 278,
+      "cached_tokens": 1994
+    },
+    {
+      "task_id": "syn-task-0090",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1617.7,
+      "input_tokens": 2474,
+      "output_tokens": 348,
+      "cached_tokens": 1910
+    },
+    {
+      "task_id": "syn-task-0091",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1421.1,
+      "input_tokens": 2960,
+      "output_tokens": 253,
+      "cached_tokens": 2079
+    },
+    {
+      "task_id": "syn-task-0092",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1244.7,
+      "input_tokens": 3241,
+      "output_tokens": 471,
+      "cached_tokens": 2447
+    },
+    {
+      "task_id": "syn-task-0093",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1315.1,
+      "input_tokens": 2886,
+      "output_tokens": 254,
+      "cached_tokens": 1879
+    },
+    {
+      "task_id": "syn-task-0094",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1732.9,
+      "input_tokens": 3471,
+      "output_tokens": 438,
+      "cached_tokens": 2597
+    },
+    {
+      "task_id": "syn-task-0095",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1879.2,
+      "input_tokens": 2885,
+      "output_tokens": 491,
+      "cached_tokens": 2065
+    },
+    {
+      "task_id": "syn-task-0096",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1633.6,
+      "input_tokens": 2709,
+      "output_tokens": 494,
+      "cached_tokens": 2074
+    },
+    {
+      "task_id": "syn-task-0097",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1533.8,
+      "input_tokens": 2886,
+      "output_tokens": 480,
+      "cached_tokens": 2203
+    },
+    {
+      "task_id": "syn-task-0098",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 784.7,
+      "input_tokens": 3318,
+      "output_tokens": 352,
+      "cached_tokens": 2272
+    },
+    {
+      "task_id": "syn-task-0099",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1466.5,
+      "input_tokens": 2962,
+      "output_tokens": 437,
+      "cached_tokens": 1841
+    },
+    {
+      "task_id": "syn-task-0100",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1105.4,
+      "input_tokens": 2678,
+      "output_tokens": 447,
+      "cached_tokens": 2065
+    },
+    {
+      "task_id": "syn-task-0101",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1899.9,
+      "input_tokens": 3083,
+      "output_tokens": 442,
+      "cached_tokens": 2174
+    },
+    {
+      "task_id": "syn-task-0102",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 727.4,
+      "input_tokens": 3241,
+      "output_tokens": 434,
+      "cached_tokens": 2404
+    },
+    {
+      "task_id": "syn-task-0103",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 760.5,
+      "input_tokens": 3286,
+      "output_tokens": 308,
+      "cached_tokens": 2172
+    },
+    {
+      "task_id": "syn-task-0104",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1786.8,
+      "input_tokens": 2850,
+      "output_tokens": 415,
+      "cached_tokens": 1811
+    },
+    {
+      "task_id": "syn-task-0105",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1894.1,
+      "input_tokens": 3009,
+      "output_tokens": 441,
+      "cached_tokens": 2331
+    },
+    {
+      "task_id": "syn-task-0106",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1611.1,
+      "input_tokens": 3371,
+      "output_tokens": 263,
+      "cached_tokens": 2131
+    },
+    {
+      "task_id": "syn-task-0107",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 902.9,
+      "input_tokens": 3516,
+      "output_tokens": 398,
+      "cached_tokens": 2269
+    },
+    {
+      "task_id": "syn-task-0108",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1204.8,
+      "input_tokens": 3133,
+      "output_tokens": 408,
+      "cached_tokens": 1971
+    },
+    {
+      "task_id": "syn-task-0109",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1486.1,
+      "input_tokens": 3117,
+      "output_tokens": 418,
+      "cached_tokens": 2114
+    },
+    {
+      "task_id": "syn-task-0110",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 716.8,
+      "input_tokens": 2740,
+      "output_tokens": 323,
+      "cached_tokens": 2012
+    },
+    {
+      "task_id": "syn-task-0111",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1167.9,
+      "input_tokens": 2451,
+      "output_tokens": 519,
+      "cached_tokens": 1581
+    },
+    {
+      "task_id": "syn-task-0112",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1833.3,
+      "input_tokens": 3298,
+      "output_tokens": 272,
+      "cached_tokens": 2071
+    },
+    {
+      "task_id": "syn-task-0113",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1867.8,
+      "input_tokens": 3486,
+      "output_tokens": 323,
+      "cached_tokens": 2400
+    },
+    {
+      "task_id": "syn-task-0114",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1262.0,
+      "input_tokens": 3028,
+      "output_tokens": 543,
+      "cached_tokens": 2331
+    },
+    {
+      "task_id": "syn-task-0115",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1449.1,
+      "input_tokens": 3380,
+      "output_tokens": 386,
+      "cached_tokens": 2422
+    },
+    {
+      "task_id": "syn-task-0116",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 849.2,
+      "input_tokens": 2644,
+      "output_tokens": 382,
+      "cached_tokens": 1661
+    },
+    {
+      "task_id": "syn-task-0117",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1398.7,
+      "input_tokens": 3201,
+      "output_tokens": 375,
+      "cached_tokens": 2217
+    },
+    {
+      "task_id": "syn-task-0118",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1843.2,
+      "input_tokens": 3333,
+      "output_tokens": 470,
+      "cached_tokens": 2349
+    },
+    {
+      "task_id": "syn-task-0119",
+      "model": "model-b",
+      "success": true,
+      "latency_ms": 1641.2,
+      "input_tokens": 2686,
+      "output_tokens": 437,
+      "cached_tokens": 1714
+    }
+  ],
+  "thresholds": {
+    "max_cost_per_successful_task_usd": 0.006,
+    "max_p95_latency_ms": 2200.0,
+    "max_mean_total_tokens": 3800.0,
+    "max_mean_output_tokens": 500.0,
+    "min_kv_cache_hit_rate": 0.55,
+    "min_success_rate": 0.95,
+    "min_records": 100
+  },
+  "pricing": {
+    "input_per_1m": 0.8,
+    "cached_input_per_1m": 0.2,
+    "output_per_1m": 4.0
+  }
+}

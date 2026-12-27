@@ -1,5 +1,67 @@
 # Changelog
 
+## 0.7.0 - 2026-12-27
+
+Inference budget gate for model swaps. The shadow comparison asks
+whether a candidate is close to the baseline on the same requests,
+and the canary decision asks whether a serving slice drifted from
+the baseline window. Neither asks the absolute question a budget
+owner asks before a swap: what does one successful task cost on the
+candidate, how slow is its tail, how many tokens does it burn, and
+how much of its input is served from the KV cache?
+
+- New `fde_toolkit.inference_budget` module.
+  `evaluate_inference_budget` takes per task candidate records and
+  checks six budgets: cost per successful task (failed attempts in
+  the numerator, only successes in the denominator, so a candidate
+  that is cheap because it fails does not look efficient), p95
+  latency, mean total tokens, mean output tokens, a KV cache hit
+  rate floor (cached input tokens over input tokens, token
+  weighted), and a success rate floor. The summary also reports
+  cost per 1000 successful tasks and every measured quantity
+  whether or not a budget was set for it.
+- Every budget is judged by confidence interval, not point
+  estimate: the whole interval inside the budget passes, entirely
+  beyond it fails, and straddling it holds for more records. The
+  two ratio metrics use the delta method, so uncertainty in both
+  numerator and denominator counts; p95 uses distribution free
+  order statistics; success rate uses Wilson; token means use a
+  normal approximation. Confidence level, minimum records, and a
+  field coverage floor are configurable. No multiple comparison
+  correction, and sequential peeking makes the stated confidence
+  optimistic; the module docs say so.
+- Budgets have no defaults. An absolute dollar or millisecond
+  figure belongs to the deployment, so an unset budget is reported
+  as not checked and a run with no budget set holds instead of
+  passing vacuously. Cost comes from an explicit `cost_usd` or a
+  price table (flat or per model, USD per 1M tokens); cached input
+  tokens bill at `cached_input_per_1m` only when the table gives
+  one, so no discount is ever invented. Unpriced records hold the
+  cost check rather than reading as free.
+- Record integrity fails closed to hold and outranks an over
+  budget verdict: duplicate task ids, malformed records, cached
+  tokens above input tokens, unknowable success, partial coverage
+  of any checked field, no successful tasks behind the cost ratio,
+  and undersized samples all hold with explicit reasons.
+- CLI: `fde-toolkit inference-budget <config.json>` reading
+  records, optional thresholds, and optional pricing; exit code 0
+  means within budget, 2 means hold, 3 means over budget. The demo
+  now includes the budget gate over synthetic candidate records,
+  where it sits within budget (cost per successful task 0.00276
+  USD, p95 latency 1856.5 ms, KV cache hit rate 0.700, success
+  rate 0.9875 on 400 synthetic records). Synthetic config example
+  under `examples/`.
+- New seeded eval, `eval/run_inference_budget_eval.py`: 11
+  families, 40 synthetic scenarios each, seed 42. A clean
+  candidate sits within budget 40/40. Output token blowout,
+  latency tail blowout, KV cache collapse, and cheap failures go
+  over budget 40/40 each. A bimodal cost distribution whose mean
+  sits on the budget holds 40/40, as do missing cache fields,
+  unpriced records, duplicate task ids, no budgets configured,
+  and undersized samples. Synthetic templates only; counts
+  describe the decision rule, not real traffic.
+- Test suite grows from 214 to 242 tests.
+
 ## 0.6.0 - 2026-12-27
 
 Shadow mode comparison. The canary decision compares point estimates
