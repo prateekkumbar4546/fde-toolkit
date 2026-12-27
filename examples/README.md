@@ -12,4 +12,5 @@ fde-toolkit gate examples/synthetic-gate-config.json
 fde-toolkit canary examples/synthetic-canary-config.json
 fde-toolkit shadow examples/synthetic-shadow-config.json
 fde-toolkit inference-budget examples/synthetic-inference-budget-config.json
+fde-toolkit checkpoint-gate examples/synthetic-checkpoint-gate-config.json
 ```

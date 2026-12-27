@@ -8,6 +8,7 @@ from this module as if they measured a real system.
 
 from __future__ import annotations
 
+import hashlib
 import random
 
 from .prompt_registry import EvalRun, PromptRegistry, PromptVersion
@@ -329,4 +330,86 @@ def synthetic_inference_thresholds() -> dict:
         "min_kv_cache_hit_rate": 0.55,
         "min_success_rate": 0.95,
         "min_records": 200,
+    }
+
+
+def _synthetic_digest(label: str) -> str:
+    return hashlib.sha256(
+        f"synthetic-{label}".encode("utf-8")).hexdigest()
+
+
+def synthetic_checkpoint_gate_inputs(
+        n_train: int = 200, n_eval: int = 240,
+        seed: int = 13) -> dict:
+    """Checkpoint promotion inputs, invented lineage and records.
+
+    The candidate improves a little overall and on every slice, its
+    lineage points at the baseline with a matching tokenizer, and
+    no eval record appears in training, so the demo verdict is
+    promote. Record text is templated support prose with a unique
+    reference code per record; digests are hashes of synthetic
+    labels, not of any real dataset or checkpoint.
+    """
+    rng = random.Random(seed)
+    topics = ("billing", "account", "howto")
+    train_records = []
+    for index in range(n_train):
+        topic = topics[index % len(topics)]
+        train_records.append({
+            "id": f"syn-train-{index:04d}",
+            "group_id": f"syn-train-doc-{index:04d}",
+            "text": (
+                f"Training example {index} for the {topic} queue "
+                f"with reference code trainref{index} explains how "
+                f"the {topic} workflow step {index % 17} is handled "
+                f"for plan tier {index % 5} in region "
+                f"{index % 9} with the standard checklist."),
+        })
+    eval_records = []
+    scores = []
+    for index in range(n_eval):
+        topic = topics[index % len(topics)]
+        case_id = f"syn-eval-{index:04d}"
+        eval_records.append({
+            "id": case_id,
+            "group_id": f"syn-eval-doc-{index:04d}",
+            "text": (
+                f"Evaluation case {index} for the {topic} queue "
+                f"with reference code evalref{index} asks how the "
+                f"{topic} workflow step {index % 13} is handled "
+                f"for plan tier {index % 4} in region "
+                f"{index % 7} under the current policy."),
+        })
+        baseline = min(0.98, max(0.45, rng.gauss(0.82, 0.07)))
+        candidate = min(
+            0.99, max(0.45, baseline + rng.gauss(0.015, 0.03)))
+        scores.append({
+            "case_id": case_id,
+            "slice": topic,
+            "baseline_score": round(baseline, 4),
+            "candidate_score": round(candidate, 4),
+        })
+    return {
+        "candidate": {
+            "checkpoint_id": "syn-checkpoint-candidate",
+            "parent_checkpoint_id": "syn-checkpoint-baseline",
+            "training_run_id": "syn-run-001",
+            "dataset_digest": _synthetic_digest("training-data"),
+            "config_digest": _synthetic_digest("training-config"),
+            "tokenizer_digest": _synthetic_digest("tokenizer"),
+            "eval_dataset_digest": _synthetic_digest("eval-data"),
+            "step": 1200,
+            "train_record_count": n_train,
+        },
+        "baseline": {
+            "checkpoint_id": "syn-checkpoint-baseline",
+            "tokenizer_digest": _synthetic_digest("tokenizer"),
+        },
+        "scores": scores,
+        "train_records": train_records,
+        "eval_records": eval_records,
+        "thresholds": {
+            "required_slices": list(topics),
+            "min_candidate_score": 0.75,
+        },
     }

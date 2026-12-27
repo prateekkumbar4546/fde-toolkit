@@ -1,5 +1,88 @@
 # Changelog
 
+## 0.8.0 - 2026-12-27
+
+Checkpoint promotion gate for fine-tuned checkpoints. The shadow
+comparison, inference budget gate, and canary decision all judge a
+candidate at serving time. A fine-tuned or post-trained checkpoint
+needs a decision before that, and it fails in ways serving signals
+cannot see: eval cases leaked into training inflate the score, a
+headline gain hides a collapsing slice, and the artifact itself
+may not be the one the comparison claims.
+
+- New `fde_toolkit.checkpoint_gate` module.
+  `evaluate_checkpoint_promotion` takes candidate lineage, baseline
+  identity, paired per case eval scores, and the training and eval
+  records, and returns promote, hold, or reject. Lineage requires
+  checkpoint id, parent, training run, dataset, config, and
+  tokenizer digests (SHA-256 hex), step, and the declared unique
+  training record count. The parent must be the baseline
+  checkpoint, the tokenizer must match the baseline tokenizer, the
+  candidate must not be the baseline renamed or its own parent,
+  and the training dataset digest must not equal the eval dataset
+  digest.
+- Contamination is checked four ways: shared record id (ids must
+  be globally unique across splits), exact text after case,
+  punctuation, and whitespace normalization, near duplicate text
+  by word shingle containment over distinctive shingles (an eval
+  case embedded in a longer training document counts; boilerplate
+  shingles shared by more than 5 percent of training records are
+  excluded so a shared template does not make every pair look
+  alike), and shared group id, which catches a source document
+  split across train and eval when no single record matches.
+  Rates use all eval records as the denominator, so a violation
+  found on partial text coverage rejects on a lower bound, while
+  staying under the cap on partial coverage holds. Hash-only
+  records hold unless the caller explicitly waives the near
+  duplicate check. The near duplicate search runs through an
+  inverted index with a candidate pair cap; exceeding the cap
+  holds instead of passing an incomplete search. Examples report
+  record ids and similarity, never record text.
+- Eval regression is paired and per slice: the candidate minus
+  baseline score change overall and per slice is a
+  non-inferiority test against configurable margins, with an
+  optional candidate mean score floor. The whole interval inside
+  the margin passes, entirely beyond it rejects, and straddling
+  it holds for a larger eval set. Slices below the slice minimum
+  are reported with their change but only judged at or above it,
+  unless named in `required_slices`, which is how retention
+  slices are declared and where a missing slice holds.
+- Manifest agreement and eval integrity fail closed to hold: the
+  supplied training records must match the declared count, the
+  scored cases must be the eval records checked for
+  contamination, and duplicate case ids, duplicate eval texts,
+  unmatched score ids, out of range scores, and every paired
+  difference exactly zero on non-binary scores (the signature of
+  an eval run that loaded the baseline twice) all hold. A
+  measured violation rejects even when other evidence is missing,
+  because a leaked eval case or a tokenizer mismatch is
+  definitive on its own; the reasons list names every hold next
+  to the rejection. Text comparison is lexical: paraphrased or
+  translated contamination and base model pretraining
+  contamination are not detected, and the module docs say so.
+- CLI: `fde-toolkit checkpoint-gate <config.json>` reading
+  candidate, baseline, scores (or baseline and candidate score
+  lists), train and eval records, and optional thresholds; exit
+  code 0 means promote, 2 means hold, 3 means reject. The demo
+  now includes the gate over synthetic checkpoint inputs, where
+  it promotes (mean score change 0.0163, candidate mean 0.8371
+  against baseline 0.8208, every slice positive, no contaminated
+  eval records on 240 synthetic cases). Synthetic config example
+  under `examples/`.
+- New seeded eval, `eval/run_checkpoint_gate_eval.py`: 18
+  families, 40 synthetic scenarios each, seed 42. A clean
+  checkpoint promotes 40/40. Overall regression, slice collapse
+  under a positive headline, exact and embedded contamination,
+  shared record id, group leakage, and tokenizer and parent
+  mismatches reject 40/40 each. An interval straddling the
+  margin, missing lineage, undersized eval, missing train
+  records, duplicate case ids, baseline loaded twice, manifest
+  mismatch, and a missing required slice hold 40/40 each.
+  Paraphrased contamination promotes 40/40, pinning the
+  documented lexical limit. Synthetic templates only; counts
+  describe the decision rule, not real checkpoints.
+- Test suite grows from 242 to 287 tests.
+
 ## 0.7.0 - 2026-12-27
 
 Inference budget gate for model swaps. The shadow comparison asks

@@ -5,8 +5,8 @@ individual subcommands against real files: a RAG eval JSON file, a
 traces JSONL file, a readiness answers JSON file, a prompt registry
 JSON file, a deployment gate config JSON file, a canary rollout config
 JSON file, a shadow comparison config JSON file, an inference
-budget config JSON file, and the Markdown
-templates.
+budget config JSON file, a checkpoint promotion config JSON file,
+and the Markdown templates.
 """
 
 from __future__ import annotations
@@ -28,6 +28,10 @@ from .evidence import (
     write_evidence_bundle,
 )
 from .canary import evaluate_canary, format_canary
+from .checkpoint_gate import (
+    evaluate_checkpoint_promotion,
+    format_checkpoint_gate,
+)
 from .inference_budget import evaluate_inference_budget, format_inference_budget
 from .shadow import evaluate_shadow, format_shadow
 from .gate import evaluate_gate, format_gate
@@ -41,6 +45,7 @@ from .synthetic import (
     synthetic_rag_cases,
     synthetic_readiness_answers,
     synthetic_canary_signals,
+    synthetic_checkpoint_gate_inputs,
     synthetic_inference_records,
     synthetic_inference_thresholds,
     synthetic_shadow_pairs,
@@ -81,6 +86,8 @@ def run_demo(as_json: bool = False) -> dict:
         synthetic_inference_thresholds(),
         SYNTHETIC_INFERENCE_PRICING,
     )
+    checkpoint_gate = evaluate_checkpoint_promotion(
+        **synthetic_checkpoint_gate_inputs())
     report = {
         "data_label": SYNTHETIC_LABEL,
         "rag_eval": {
@@ -99,6 +106,7 @@ def run_demo(as_json: bool = False) -> dict:
         "canary_rollout": canary,
         "shadow_comparison": shadow,
         "inference_budget": inference_budget,
+        "checkpoint_gate": checkpoint_gate,
         "templates": [row["name"] for row in list_templates()],
     }
     if as_json:
@@ -167,6 +175,12 @@ def run_demo(as_json: bool = False) -> dict:
     print("The synthetic candidate clears every budget with its whole")
     print("interval inside it. An interval straddling a budget would")
     print("hold for more records instead of guessing.")
+    print()
+    print("== Checkpoint promotion gate (synthetic fine-tune) ==")
+    print(format_checkpoint_gate(checkpoint_gate))
+    print("The synthetic checkpoint improves on every slice with a")
+    print("clean lineage and no leaked eval records, so it promotes.")
+    print("A leaked eval case or a collapsing slice would reject it.")
     print()
     print("== Templates ==")
     for name in report["templates"]:
@@ -404,6 +418,56 @@ def _cmd_inference_budget(args: argparse.Namespace) -> int:
             "over_budget": 3}[report["verdict"]]
 
 
+def _load_checkpoint_gate_config(path: str) -> dict:
+    config = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(config, dict):
+        raise ValueError("checkpoint gate config must be a JSON object")
+    known = {"candidate", "baseline", "scores", "baseline_scores",
+             "candidate_scores", "train_records", "eval_records",
+             "thresholds", "_label", "data_label"}
+    unknown = sorted(set(config) - known)
+    if unknown:
+        raise ValueError(
+            f"unknown checkpoint gate config keys: "
+            f"{', '.join(unknown)}")
+    if "scores" in config and ("baseline_scores" in config
+                                or "candidate_scores" in config):
+        raise ValueError(
+            "checkpoint gate config takes either scores or "
+            "baseline_scores and candidate_scores, not both")
+    for key in ("candidate", "baseline", "thresholds"):
+        if key in config and not isinstance(config[key], dict):
+            raise ValueError(
+                f"checkpoint gate config {key} must be a JSON object")
+    for key in ("scores", "baseline_scores", "candidate_scores",
+                "train_records", "eval_records"):
+        if key in config and not isinstance(config[key], list):
+            raise ValueError(
+                f"checkpoint gate config {key} must be a JSON list")
+    return {
+        "candidate": config.get("candidate"),
+        "baseline": config.get("baseline"),
+        "scores": config.get("scores"),
+        "baseline_scores": config.get("baseline_scores"),
+        "candidate_scores": config.get("candidate_scores"),
+        "train_records": config.get("train_records"),
+        "eval_records": config.get("eval_records"),
+        "thresholds": config.get("thresholds"),
+    }
+
+
+def _cmd_checkpoint_gate(args: argparse.Namespace) -> int:
+    report = evaluate_checkpoint_promotion(
+        **_load_checkpoint_gate_config(args.file))
+    if args.json:
+        _print_json(report)
+    else:
+        print(format_checkpoint_gate(report))
+    # Exit codes let CI tell the three verdicts apart: 0 promote,
+    # 2 hold, 3 reject.
+    return {"promote": 0, "hold": 2, "reject": 3}[report["verdict"]]
+
+
 def _signing_key(env_name: str | None) -> str | None:
     """Read a signing key from an environment variable, never argv.
 
@@ -503,8 +567,8 @@ def build_parser() -> argparse.ArgumentParser:
             "Forward deployed engineer toolkit for GenAI: RAG eval, "
             "prompt registry, trace summaries, readiness scoring, "
             "a deployment gate, a canary rollout decision, a shadow "
-            "mode comparison, an inference budget gate, and "
-            "deployment templates."
+            "mode comparison, an inference budget gate, a "
+            "checkpoint promotion gate, and deployment templates."
         ),
     )
     parser.add_argument("--version", action="version", version=__version__)
@@ -612,6 +676,21 @@ def build_parser() -> argparse.ArgumentParser:
     )
     inference_budget.add_argument("--json", action="store_true")
     inference_budget.set_defaults(func=_cmd_inference_budget)
+
+    checkpoint_gate = sub.add_parser(
+        "checkpoint-gate",
+        help="promote, hold, or reject a fine-tuned checkpoint from "
+        "lineage, paired eval scores, and train and eval records in "
+        "a JSON config "
+        "(exit code 0 = promote, 2 = hold, 3 = reject)",
+    )
+    checkpoint_gate.add_argument(
+        "file",
+        help="JSON object with candidate lineage, baseline identity, "
+        "scores, train_records, eval_records, and optional thresholds",
+    )
+    checkpoint_gate.add_argument("--json", action="store_true")
+    checkpoint_gate.set_defaults(func=_cmd_checkpoint_gate)
 
     evidence = sub.add_parser(
         "evidence",

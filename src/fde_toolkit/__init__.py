@@ -23,6 +23,10 @@ Standard library only. Four working parts:
   or over budget) on per task candidate records: cost per successful
   task, p95 latency, token means, KV cache hit rate, and success
   rate against absolute budgets, each with a confidence interval.
+- ``checkpoint_gate``: checkpoint promotion gate (promote, hold, or
+  reject) for a fine-tuned checkpoint: lineage agreement, train and
+  eval contamination and group leakage checks, and paired eval
+  regression overall and per slice against non-inferiority margins.
 - ``templates``: customer discovery to deployment Markdown templates.
 """
 
@@ -36,6 +40,11 @@ from .evidence import (
     write_evidence_bundle,
 )
 from .canary import CanaryThresholds, evaluate_canary, format_canary
+from .checkpoint_gate import (
+    CheckpointGateThresholds,
+    evaluate_checkpoint_promotion,
+    format_checkpoint_gate,
+)
 from .inference_budget import (
     InferenceBudgetThresholds,
     evaluate_inference_budget,
@@ -57,10 +66,11 @@ from .readiness import DEFAULT_CHECKLIST, score_readiness
 from .otel import load_traces_otlp, traces_from_otlp
 from .traces import Trace, load_traces_jsonl, summarize_traces
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"
 
 __all__ = [
     "CanaryThresholds",
+    "CheckpointGateThresholds",
     "InferenceBudgetThresholds",
     "ShadowThresholds",
     "DEFAULT_CHECKLIST",
@@ -75,12 +85,14 @@ __all__ = [
     "check_faithfulness",
     "compare_evals",
     "evaluate_canary",
+    "evaluate_checkpoint_promotion",
     "evaluate_shadow",
     "evaluate_gate",
     "evaluate_inference_budget",
     "evaluate_rag_dataset",
     "evaluate_retrieval",
     "format_canary",
+    "format_checkpoint_gate",
     "format_shadow",
     "format_gate",
     "format_inference_budget",

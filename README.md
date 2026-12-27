@@ -7,9 +7,10 @@ prompt versioning, observability, readiness, one go or no-go deployment
 gate over those signals, a verifiable evidence bundle for each gate
 decision, a shadow mode comparison before a candidate serves anyone,
 an inference budget gate that prices a candidate model against
-absolute cost, latency, token, and KV cache budgets, a canary
-rollout decision once a slice is serving, and the paper trail from
-discovery to handoff.
+absolute cost, latency, token, and KV cache budgets, a checkpoint
+promotion gate that decides whether a fine-tuned checkpoint may
+replace its baseline, a canary rollout decision once a slice is
+serving, and the paper trail from discovery to handoff.
 
 ## What is inside
 
@@ -24,6 +25,7 @@ discovery to handoff.
 | `evidence` | Gate evidence bundles: inputs, effective thresholds, verdict, and SHA-256 digests in one JSON record, with verification by digest check plus gate recomputation and optional HMAC signing |
 | `shadow` | Shadow mode comparison: baseline and candidate records paired by request id, confidence intervals on the paired differences (error rate, latency, cost, quality) against non-inferiority margins, verdict advance, hold, or reject; an interval straddling a margin holds for more shadow traffic instead of guessing |
 | `inference_budget` | Inference budget gate: per task candidate records against absolute budgets (cost per successful task, p95 latency, mean total and output tokens, KV cache hit rate floor, success rate floor), each judged by confidence interval, verdict within budget, hold, or over budget; budgets have no defaults and a run with none set holds instead of passing vacuously |
+| `checkpoint_gate` | Checkpoint promotion gate: fine-tuned checkpoint lineage agreement (parent, tokenizer, dataset and config digests, declared training record count), train and eval contamination checks (shared record id, exact normalized text, near duplicate shingle containment, shared group id), and paired eval regression overall and per slice against non-inferiority margins, verdict promote, hold, or reject |
 | `canary` | Canary rollout decision: baseline vs canary trace and RAG signals against guardrail deltas (error rate, p95 latency, cost, faithfulness, recall), verdict promote, hold, or rollback, failing closed to hold on missing or undersized evidence |
 | `templates` | Eight Markdown templates from customer discovery to success review |
 | `synthetic` | Deterministic synthetic data for the demo and tests, labelled synthetic everywhere it appears |
@@ -97,6 +99,11 @@ fde-toolkit inference-budget examples/synthetic-inference-budget-config.json
 # (exit code 0 = promote, 2 = hold, 3 = rollback)
 fde-toolkit canary examples/synthetic-canary-config.json
 
+# Checkpoint promotion gate: promote, hold, or reject a fine-tuned
+# checkpoint from lineage, paired eval scores, and train and eval
+# records (exit code 0 = promote, 2 = hold, 3 = reject)
+fde-toolkit checkpoint-gate examples/synthetic-checkpoint-gate-config.json
+
 # Templates: list them, or render one into a project folder
 fde-toolkit templates list
 fde-toolkit templates show 01-customer-discovery \
@@ -165,6 +172,29 @@ budget = evaluate_inference_budget(
              "output_per_1m": 4.0},
 )
 print(budget["verdict"], budget["summary"])
+
+from fde_toolkit import evaluate_checkpoint_promotion
+
+promotion = evaluate_checkpoint_promotion(
+    candidate={
+        "checkpoint_id": "ckpt-candidate",
+        "parent_checkpoint_id": "ckpt-baseline",
+        "training_run_id": "run-001",
+        "dataset_digest": "<sha256 of the training data manifest>",
+        "config_digest": "<sha256 of the training config>",
+        "tokenizer_digest": "<sha256 of the tokenizer files>",
+        "step": 1200,
+        "train_record_count": len(train_records),
+    },
+    baseline={"checkpoint_id": "ckpt-baseline",
+              "tokenizer_digest": "<same tokenizer digest>"},
+    scores=paired_scores,        # case_id, slice, baseline and
+                                 # candidate score per eval case
+    train_records=train_records, # id, text, optional group_id
+    eval_records=eval_records,
+    thresholds={"required_slices": ["billing", "retention"]},
+)
+print(promotion["verdict"], promotion["reasons"])
 
 from fde_toolkit import evaluate_canary
 
@@ -263,6 +293,32 @@ print(decision["verdict"], decision["reasons"])
   budget verdict. `eval/run_inference_budget_eval.py` measures the
   decision rule on seeded synthetic scenarios, including a bimodal
   cost distribution whose mean sits on the budget.
+- The checkpoint promotion gate decides before serving, where the
+  shadow, budget, and canary gates cannot see the failure modes of
+  a fine-tune. Contamination is checked four ways: a shared record
+  id, exact text after case, punctuation, and whitespace
+  normalization, near duplicate text by word shingle containment
+  (so an eval case embedded in a longer training document counts,
+  while boilerplate shingles shared by much of the training set
+  are excluded so a shared template does not make every pair look
+  alike), and a shared group id, which catches a source document
+  split across train and eval when no single record matches.
+  Record ids must be globally unique across both splits; prefix
+  them per split if each split numbers its own rows. Eval
+  regression is paired and per slice, because a headline gain can
+  hide a collapsing slice, which is how forgetting ships. Missing
+  lineage, missing records, partial text coverage, a manifest
+  count that disagrees with the records supplied, scored cases
+  that are not the eval records checked, duplicate ids, and an
+  interval straddling a margin all hold. A measured violation
+  rejects even when other evidence is missing, because a leaked
+  eval case or a tokenizer mismatch is definitive on its own.
+  Text comparison is lexical: a paraphrased or translated eval
+  case will not be flagged, and neither will contamination that
+  arrived through base model pretraining data, which the gate
+  never sees. `eval/run_checkpoint_gate_eval.py` measures the
+  decision rule on seeded synthetic scenarios, including the
+  paraphrase family that promotes as a documented limit.
 - Templates leave unfilled `{{placeholders}}` visible. A half-filled
   deployment doc should look half-filled.
 - Evidence bundles make a gate decision auditable after the fact. A
@@ -353,6 +409,26 @@ holds), and an optional `pricing` object: one flat row with
 `model` field. Unpriced records hold the cost check: they are
 never treated as free.
 
+Checkpoint gate config file: a JSON object with `candidate`
+lineage (`checkpoint_id`, `parent_checkpoint_id`,
+`training_run_id`, `dataset_digest`, `config_digest`,
+`tokenizer_digest`, optional `eval_dataset_digest`, `step`, and
+`train_record_count`, the unique training record count the
+manifest declares), `baseline` (`checkpoint_id` and
+`tokenizer_digest`), either paired `scores` rows (`case_id`,
+`slice`, `baseline_score`, `candidate_score`, scores in [0, 1])
+or `baseline_scores` and `candidate_scores` lists joined on
+`case_id`, `train_records` and `eval_records` (each with `id`,
+`text` or prompt and completion style fields, and optional
+`group_id` and `text_hash`), and an optional `thresholds` object
+overriding any `CheckpointGateThresholds` field. Digests are
+SHA-256 hex, with an optional `sha256:` prefix. Hash-only records
+need `require_near_duplicate_check` set to false, which waives
+near duplicate checking explicitly and leaves exact hash
+comparison; both sides must use the same hashing. Any section may
+be omitted, but omitted evidence holds the promotion: that is the
+fail-closed rule working as intended.
+
 Canary config file: a JSON object with `baseline` and `canary`
 sections, each holding `traces` (a `summarize_traces` result) and
 `rag` (an `evaluate_rag_dataset` result), plus an optional
@@ -408,6 +484,15 @@ Requires Python 3.10 or newer. No runtime dependencies.
   were reused, not that reuse was correct; a stale prefix can hit
   the cache and still be wrong. Set the budgets before looking at
   the verdict, and do not keep re-checking until it passes.
+- Checkpoint gate intervals are normal approximations with no
+  multiple comparison correction across slices, and slices below
+  the slice minimum are reported but not judged unless named in
+  `required_slices`, so name every retention slice there. The
+  gate checks the records supplied against the declared training
+  count, but it cannot prove the supplied records are the ones
+  the digest was computed over; that binding belongs to the
+  training pipeline. It also says nothing about whether the
+  training data was licensed or consented.
 - The readiness checklist is a starting point. Add the items your
   regulated customers require, and keep the required flags honest.
 - An unsigned evidence bundle proves a record was not casually

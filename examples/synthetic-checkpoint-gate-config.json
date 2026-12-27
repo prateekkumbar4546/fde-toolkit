@@ -1,0 +1,1324 @@
+{
+  "_label": "SYNTHETIC DATA (invented for demo purposes, not a real system)",
+  "candidate": {
+    "checkpoint_id": "syn-checkpoint-candidate",
+    "parent_checkpoint_id": "syn-checkpoint-baseline",
+    "training_run_id": "syn-run-001",
+    "dataset_digest": "1c3ffbf036f71ae72c4f66085a886112e80c17d63b369166678bf9a4645aa57d",
+    "config_digest": "8e86d2d8680c250ed2a6045b19972bdf2057a4d6eb945fd1675c2513e4242ee4",
+    "tokenizer_digest": "ec0f312ee3d6aac2f842484eeb8bc77a62ad6638a3b49aad81df19953a520655",
+    "eval_dataset_digest": "d29f284d1bd14be476842c7a141f94ff306b35ed39bccbfe24310f6f22ddedbf",
+    "step": 1200,
+    "train_record_count": 60
+  },
+  "baseline": {
+    "checkpoint_id": "syn-checkpoint-baseline",
+    "tokenizer_digest": "ec0f312ee3d6aac2f842484eeb8bc77a62ad6638a3b49aad81df19953a520655"
+  },
+  "scores": [
+    {
+      "case_id": "syn-eval-0000",
+      "slice": "billing",
+      "baseline_score": 0.814,
+      "candidate_score": 0.8745
+    },
+    {
+      "case_id": "syn-eval-0001",
+      "slice": "account",
+      "baseline_score": 0.7652,
+      "candidate_score": 0.7268
+    },
+    {
+      "case_id": "syn-eval-0002",
+      "slice": "howto",
+      "baseline_score": 0.8399,
+      "candidate_score": 0.8749
+    },
+    {
+      "case_id": "syn-eval-0003",
+      "slice": "billing",
+      "baseline_score": 0.8501,
+      "candidate_score": 0.8822
+    },
+    {
+      "case_id": "syn-eval-0004",
+      "slice": "account",
+      "baseline_score": 0.8163,
+      "candidate_score": 0.8155
+    },
+    {
+      "case_id": "syn-eval-0005",
+      "slice": "howto",
+      "baseline_score": 0.7724,
+      "candidate_score": 0.7833
+    },
+    {
+      "case_id": "syn-eval-0006",
+      "slice": "billing",
+      "baseline_score": 0.7994,
+      "candidate_score": 0.845
+    },
+    {
+      "case_id": "syn-eval-0007",
+      "slice": "account",
+      "baseline_score": 0.8702,
+      "candidate_score": 0.8502
+    },
+    {
+      "case_id": "syn-eval-0008",
+      "slice": "howto",
+      "baseline_score": 0.876,
+      "candidate_score": 0.8932
+    },
+    {
+      "case_id": "syn-eval-0009",
+      "slice": "billing",
+      "baseline_score": 0.9057,
+      "candidate_score": 0.9691
+    },
+    {
+      "case_id": "syn-eval-0010",
+      "slice": "account",
+      "baseline_score": 0.8665,
+      "candidate_score": 0.8309
+    },
+    {
+      "case_id": "syn-eval-0011",
+      "slice": "howto",
+      "baseline_score": 0.8734,
+      "candidate_score": 0.8444
+    },
+    {
+      "case_id": "syn-eval-0012",
+      "slice": "billing",
+      "baseline_score": 0.9381,
+      "candidate_score": 0.9364
+    },
+    {
+      "case_id": "syn-eval-0013",
+      "slice": "account",
+      "baseline_score": 0.8143,
+      "candidate_score": 0.8876
+    },
+    {
+      "case_id": "syn-eval-0014",
+      "slice": "howto",
+      "baseline_score": 0.703,
+      "candidate_score": 0.7222
+    },
+    {
+      "case_id": "syn-eval-0015",
+      "slice": "billing",
+      "baseline_score": 0.7518,
+      "candidate_score": 0.7543
+    },
+    {
+      "case_id": "syn-eval-0016",
+      "slice": "account",
+      "baseline_score": 0.7712,
+      "candidate_score": 0.8102
+    },
+    {
+      "case_id": "syn-eval-0017",
+      "slice": "howto",
+      "baseline_score": 0.8064,
+      "candidate_score": 0.8352
+    },
+    {
+      "case_id": "syn-eval-0018",
+      "slice": "billing",
+      "baseline_score": 0.8731,
+      "candidate_score": 0.8395
+    },
+    {
+      "case_id": "syn-eval-0019",
+      "slice": "account",
+      "baseline_score": 0.9268,
+      "candidate_score": 0.9377
+    },
+    {
+      "case_id": "syn-eval-0020",
+      "slice": "howto",
+      "baseline_score": 0.7104,
+      "candidate_score": 0.7087
+    },
+    {
+      "case_id": "syn-eval-0021",
+      "slice": "billing",
+      "baseline_score": 0.8897,
+      "candidate_score": 0.9384
+    },
+    {
+      "case_id": "syn-eval-0022",
+      "slice": "account",
+      "baseline_score": 0.7791,
+      "candidate_score": 0.8006
+    },
+    {
+      "case_id": "syn-eval-0023",
+      "slice": "howto",
+      "baseline_score": 0.845,
+      "candidate_score": 0.8949
+    },
+    {
+      "case_id": "syn-eval-0024",
+      "slice": "billing",
+      "baseline_score": 0.8184,
+      "candidate_score": 0.8667
+    },
+    {
+      "case_id": "syn-eval-0025",
+      "slice": "account",
+      "baseline_score": 0.7646,
+      "candidate_score": 0.7611
+    },
+    {
+      "case_id": "syn-eval-0026",
+      "slice": "howto",
+      "baseline_score": 0.8754,
+      "candidate_score": 0.9159
+    },
+    {
+      "case_id": "syn-eval-0027",
+      "slice": "billing",
+      "baseline_score": 0.8247,
+      "candidate_score": 0.8616
+    },
+    {
+      "case_id": "syn-eval-0028",
+      "slice": "account",
+      "baseline_score": 0.8429,
+      "candidate_score": 0.8848
+    },
+    {
+      "case_id": "syn-eval-0029",
+      "slice": "howto",
+      "baseline_score": 0.911,
+      "candidate_score": 0.9454
+    },
+    {
+      "case_id": "syn-eval-0030",
+      "slice": "billing",
+      "baseline_score": 0.8866,
+      "candidate_score": 0.8931
+    },
+    {
+      "case_id": "syn-eval-0031",
+      "slice": "account",
+      "baseline_score": 0.7884,
+      "candidate_score": 0.735
+    },
+    {
+      "case_id": "syn-eval-0032",
+      "slice": "howto",
+      "baseline_score": 0.8573,
+      "candidate_score": 0.8767
+    },
+    {
+      "case_id": "syn-eval-0033",
+      "slice": "billing",
+      "baseline_score": 0.8661,
+      "candidate_score": 0.8274
+    },
+    {
+      "case_id": "syn-eval-0034",
+      "slice": "account",
+      "baseline_score": 0.7935,
+      "candidate_score": 0.7949
+    },
+    {
+      "case_id": "syn-eval-0035",
+      "slice": "howto",
+      "baseline_score": 0.6994,
+      "candidate_score": 0.7456
+    },
+    {
+      "case_id": "syn-eval-0036",
+      "slice": "billing",
+      "baseline_score": 0.9153,
+      "candidate_score": 0.8948
+    },
+    {
+      "case_id": "syn-eval-0037",
+      "slice": "account",
+      "baseline_score": 0.8599,
+      "candidate_score": 0.9312
+    },
+    {
+      "case_id": "syn-eval-0038",
+      "slice": "howto",
+      "baseline_score": 0.7415,
+      "candidate_score": 0.7903
+    },
+    {
+      "case_id": "syn-eval-0039",
+      "slice": "billing",
+      "baseline_score": 0.9416,
+      "candidate_score": 0.99
+    },
+    {
+      "case_id": "syn-eval-0040",
+      "slice": "account",
+      "baseline_score": 0.7308,
+      "candidate_score": 0.7167
+    },
+    {
+      "case_id": "syn-eval-0041",
+      "slice": "howto",
+      "baseline_score": 0.8431,
+      "candidate_score": 0.8985
+    },
+    {
+      "case_id": "syn-eval-0042",
+      "slice": "billing",
+      "baseline_score": 0.7382,
+      "candidate_score": 0.7337
+    },
+    {
+      "case_id": "syn-eval-0043",
+      "slice": "account",
+      "baseline_score": 0.7484,
+      "candidate_score": 0.8008
+    },
+    {
+      "case_id": "syn-eval-0044",
+      "slice": "howto",
+      "baseline_score": 0.7882,
+      "candidate_score": 0.8243
+    },
+    {
+      "case_id": "syn-eval-0045",
+      "slice": "billing",
+      "baseline_score": 0.8744,
+      "candidate_score": 0.9285
+    },
+    {
+      "case_id": "syn-eval-0046",
+      "slice": "account",
+      "baseline_score": 0.8581,
+      "candidate_score": 0.887
+    },
+    {
+      "case_id": "syn-eval-0047",
+      "slice": "howto",
+      "baseline_score": 0.9112,
+      "candidate_score": 0.9443
+    },
+    {
+      "case_id": "syn-eval-0048",
+      "slice": "billing",
+      "baseline_score": 0.7378,
+      "candidate_score": 0.7398
+    },
+    {
+      "case_id": "syn-eval-0049",
+      "slice": "account",
+      "baseline_score": 0.8931,
+      "candidate_score": 0.9159
+    },
+    {
+      "case_id": "syn-eval-0050",
+      "slice": "howto",
+      "baseline_score": 0.803,
+      "candidate_score": 0.829
+    },
+    {
+      "case_id": "syn-eval-0051",
+      "slice": "billing",
+      "baseline_score": 0.98,
+      "candidate_score": 0.99
+    },
+    {
+      "case_id": "syn-eval-0052",
+      "slice": "account",
+      "baseline_score": 0.8628,
+      "candidate_score": 0.8954
+    },
+    {
+      "case_id": "syn-eval-0053",
+      "slice": "howto",
+      "baseline_score": 0.8088,
+      "candidate_score": 0.864
+    },
+    {
+      "case_id": "syn-eval-0054",
+      "slice": "billing",
+      "baseline_score": 0.8897,
+      "candidate_score": 0.9205
+    },
+    {
+      "case_id": "syn-eval-0055",
+      "slice": "account",
+      "baseline_score": 0.7311,
+      "candidate_score": 0.7884
+    },
+    {
+      "case_id": "syn-eval-0056",
+      "slice": "howto",
+      "baseline_score": 0.8832,
+      "candidate_score": 0.8991
+    },
+    {
+      "case_id": "syn-eval-0057",
+      "slice": "billing",
+      "baseline_score": 0.6349,
+      "candidate_score": 0.6516
+    },
+    {
+      "case_id": "syn-eval-0058",
+      "slice": "account",
+      "baseline_score": 0.7411,
+      "candidate_score": 0.7525
+    },
+    {
+      "case_id": "syn-eval-0059",
+      "slice": "howto",
+      "baseline_score": 0.7916,
+      "candidate_score": 0.7845
+    },
+    {
+      "case_id": "syn-eval-0060",
+      "slice": "billing",
+      "baseline_score": 0.9009,
+      "candidate_score": 0.923
+    },
+    {
+      "case_id": "syn-eval-0061",
+      "slice": "account",
+      "baseline_score": 0.9169,
+      "candidate_score": 0.9057
+    },
+    {
+      "case_id": "syn-eval-0062",
+      "slice": "howto",
+      "baseline_score": 0.8145,
+      "candidate_score": 0.8749
+    },
+    {
+      "case_id": "syn-eval-0063",
+      "slice": "billing",
+      "baseline_score": 0.8516,
+      "candidate_score": 0.8477
+    },
+    {
+      "case_id": "syn-eval-0064",
+      "slice": "account",
+      "baseline_score": 0.7642,
+      "candidate_score": 0.7644
+    },
+    {
+      "case_id": "syn-eval-0065",
+      "slice": "howto",
+      "baseline_score": 0.8221,
+      "candidate_score": 0.8618
+    },
+    {
+      "case_id": "syn-eval-0066",
+      "slice": "billing",
+      "baseline_score": 0.8386,
+      "candidate_score": 0.8803
+    },
+    {
+      "case_id": "syn-eval-0067",
+      "slice": "account",
+      "baseline_score": 0.8885,
+      "candidate_score": 0.9106
+    },
+    {
+      "case_id": "syn-eval-0068",
+      "slice": "howto",
+      "baseline_score": 0.9208,
+      "candidate_score": 0.9621
+    },
+    {
+      "case_id": "syn-eval-0069",
+      "slice": "billing",
+      "baseline_score": 0.8149,
+      "candidate_score": 0.8283
+    },
+    {
+      "case_id": "syn-eval-0070",
+      "slice": "account",
+      "baseline_score": 0.8268,
+      "candidate_score": 0.8225
+    },
+    {
+      "case_id": "syn-eval-0071",
+      "slice": "howto",
+      "baseline_score": 0.7316,
+      "candidate_score": 0.7512
+    },
+    {
+      "case_id": "syn-eval-0072",
+      "slice": "billing",
+      "baseline_score": 0.7912,
+      "candidate_score": 0.8277
+    },
+    {
+      "case_id": "syn-eval-0073",
+      "slice": "account",
+      "baseline_score": 0.7851,
+      "candidate_score": 0.8066
+    },
+    {
+      "case_id": "syn-eval-0074",
+      "slice": "howto",
+      "baseline_score": 0.8423,
+      "candidate_score": 0.8463
+    },
+    {
+      "case_id": "syn-eval-0075",
+      "slice": "billing",
+      "baseline_score": 0.8419,
+      "candidate_score": 0.838
+    },
+    {
+      "case_id": "syn-eval-0076",
+      "slice": "account",
+      "baseline_score": 0.7972,
+      "candidate_score": 0.8403
+    },
+    {
+      "case_id": "syn-eval-0077",
+      "slice": "howto",
+      "baseline_score": 0.8559,
+      "candidate_score": 0.8741
+    },
+    {
+      "case_id": "syn-eval-0078",
+      "slice": "billing",
+      "baseline_score": 0.7714,
+      "candidate_score": 0.8113
+    },
+    {
+      "case_id": "syn-eval-0079",
+      "slice": "account",
+      "baseline_score": 0.9713,
+      "candidate_score": 0.9226
+    },
+    {
+      "case_id": "syn-eval-0080",
+      "slice": "howto",
+      "baseline_score": 0.9034,
+      "candidate_score": 0.9284
+    },
+    {
+      "case_id": "syn-eval-0081",
+      "slice": "billing",
+      "baseline_score": 0.9068,
+      "candidate_score": 0.9611
+    },
+    {
+      "case_id": "syn-eval-0082",
+      "slice": "account",
+      "baseline_score": 0.7547,
+      "candidate_score": 0.8266
+    },
+    {
+      "case_id": "syn-eval-0083",
+      "slice": "howto",
+      "baseline_score": 0.7852,
+      "candidate_score": 0.7958
+    },
+    {
+      "case_id": "syn-eval-0084",
+      "slice": "billing",
+      "baseline_score": 0.8728,
+      "candidate_score": 0.8885
+    },
+    {
+      "case_id": "syn-eval-0085",
+      "slice": "account",
+      "baseline_score": 0.8469,
+      "candidate_score": 0.8493
+    },
+    {
+      "case_id": "syn-eval-0086",
+      "slice": "howto",
+      "baseline_score": 0.7531,
+      "candidate_score": 0.7719
+    },
+    {
+      "case_id": "syn-eval-0087",
+      "slice": "billing",
+      "baseline_score": 0.7492,
+      "candidate_score": 0.8089
+    },
+    {
+      "case_id": "syn-eval-0088",
+      "slice": "account",
+      "baseline_score": 0.8452,
+      "candidate_score": 0.9067
+    },
+    {
+      "case_id": "syn-eval-0089",
+      "slice": "howto",
+      "baseline_score": 0.738,
+      "candidate_score": 0.6922
+    }
+  ],
+  "train_records": [
+    {
+      "id": "syn-train-0000",
+      "group_id": "syn-train-doc-0000",
+      "text": "Training example 0 for the billing queue with reference code trainref0 explains how the billing workflow step 0 is handled for plan tier 0 in region 0 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0001",
+      "group_id": "syn-train-doc-0001",
+      "text": "Training example 1 for the account queue with reference code trainref1 explains how the account workflow step 1 is handled for plan tier 1 in region 1 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0002",
+      "group_id": "syn-train-doc-0002",
+      "text": "Training example 2 for the howto queue with reference code trainref2 explains how the howto workflow step 2 is handled for plan tier 2 in region 2 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0003",
+      "group_id": "syn-train-doc-0003",
+      "text": "Training example 3 for the billing queue with reference code trainref3 explains how the billing workflow step 3 is handled for plan tier 3 in region 3 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0004",
+      "group_id": "syn-train-doc-0004",
+      "text": "Training example 4 for the account queue with reference code trainref4 explains how the account workflow step 4 is handled for plan tier 4 in region 4 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0005",
+      "group_id": "syn-train-doc-0005",
+      "text": "Training example 5 for the howto queue with reference code trainref5 explains how the howto workflow step 5 is handled for plan tier 0 in region 5 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0006",
+      "group_id": "syn-train-doc-0006",
+      "text": "Training example 6 for the billing queue with reference code trainref6 explains how the billing workflow step 6 is handled for plan tier 1 in region 6 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0007",
+      "group_id": "syn-train-doc-0007",
+      "text": "Training example 7 for the account queue with reference code trainref7 explains how the account workflow step 7 is handled for plan tier 2 in region 7 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0008",
+      "group_id": "syn-train-doc-0008",
+      "text": "Training example 8 for the howto queue with reference code trainref8 explains how the howto workflow step 8 is handled for plan tier 3 in region 8 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0009",
+      "group_id": "syn-train-doc-0009",
+      "text": "Training example 9 for the billing queue with reference code trainref9 explains how the billing workflow step 9 is handled for plan tier 4 in region 0 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0010",
+      "group_id": "syn-train-doc-0010",
+      "text": "Training example 10 for the account queue with reference code trainref10 explains how the account workflow step 10 is handled for plan tier 0 in region 1 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0011",
+      "group_id": "syn-train-doc-0011",
+      "text": "Training example 11 for the howto queue with reference code trainref11 explains how the howto workflow step 11 is handled for plan tier 1 in region 2 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0012",
+      "group_id": "syn-train-doc-0012",
+      "text": "Training example 12 for the billing queue with reference code trainref12 explains how the billing workflow step 12 is handled for plan tier 2 in region 3 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0013",
+      "group_id": "syn-train-doc-0013",
+      "text": "Training example 13 for the account queue with reference code trainref13 explains how the account workflow step 13 is handled for plan tier 3 in region 4 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0014",
+      "group_id": "syn-train-doc-0014",
+      "text": "Training example 14 for the howto queue with reference code trainref14 explains how the howto workflow step 14 is handled for plan tier 4 in region 5 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0015",
+      "group_id": "syn-train-doc-0015",
+      "text": "Training example 15 for the billing queue with reference code trainref15 explains how the billing workflow step 15 is handled for plan tier 0 in region 6 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0016",
+      "group_id": "syn-train-doc-0016",
+      "text": "Training example 16 for the account queue with reference code trainref16 explains how the account workflow step 16 is handled for plan tier 1 in region 7 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0017",
+      "group_id": "syn-train-doc-0017",
+      "text": "Training example 17 for the howto queue with reference code trainref17 explains how the howto workflow step 0 is handled for plan tier 2 in region 8 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0018",
+      "group_id": "syn-train-doc-0018",
+      "text": "Training example 18 for the billing queue with reference code trainref18 explains how the billing workflow step 1 is handled for plan tier 3 in region 0 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0019",
+      "group_id": "syn-train-doc-0019",
+      "text": "Training example 19 for the account queue with reference code trainref19 explains how the account workflow step 2 is handled for plan tier 4 in region 1 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0020",
+      "group_id": "syn-train-doc-0020",
+      "text": "Training example 20 for the howto queue with reference code trainref20 explains how the howto workflow step 3 is handled for plan tier 0 in region 2 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0021",
+      "group_id": "syn-train-doc-0021",
+      "text": "Training example 21 for the billing queue with reference code trainref21 explains how the billing workflow step 4 is handled for plan tier 1 in region 3 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0022",
+      "group_id": "syn-train-doc-0022",
+      "text": "Training example 22 for the account queue with reference code trainref22 explains how the account workflow step 5 is handled for plan tier 2 in region 4 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0023",
+      "group_id": "syn-train-doc-0023",
+      "text": "Training example 23 for the howto queue with reference code trainref23 explains how the howto workflow step 6 is handled for plan tier 3 in region 5 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0024",
+      "group_id": "syn-train-doc-0024",
+      "text": "Training example 24 for the billing queue with reference code trainref24 explains how the billing workflow step 7 is handled for plan tier 4 in region 6 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0025",
+      "group_id": "syn-train-doc-0025",
+      "text": "Training example 25 for the account queue with reference code trainref25 explains how the account workflow step 8 is handled for plan tier 0 in region 7 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0026",
+      "group_id": "syn-train-doc-0026",
+      "text": "Training example 26 for the howto queue with reference code trainref26 explains how the howto workflow step 9 is handled for plan tier 1 in region 8 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0027",
+      "group_id": "syn-train-doc-0027",
+      "text": "Training example 27 for the billing queue with reference code trainref27 explains how the billing workflow step 10 is handled for plan tier 2 in region 0 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0028",
+      "group_id": "syn-train-doc-0028",
+      "text": "Training example 28 for the account queue with reference code trainref28 explains how the account workflow step 11 is handled for plan tier 3 in region 1 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0029",
+      "group_id": "syn-train-doc-0029",
+      "text": "Training example 29 for the howto queue with reference code trainref29 explains how the howto workflow step 12 is handled for plan tier 4 in region 2 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0030",
+      "group_id": "syn-train-doc-0030",
+      "text": "Training example 30 for the billing queue with reference code trainref30 explains how the billing workflow step 13 is handled for plan tier 0 in region 3 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0031",
+      "group_id": "syn-train-doc-0031",
+      "text": "Training example 31 for the account queue with reference code trainref31 explains how the account workflow step 14 is handled for plan tier 1 in region 4 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0032",
+      "group_id": "syn-train-doc-0032",
+      "text": "Training example 32 for the howto queue with reference code trainref32 explains how the howto workflow step 15 is handled for plan tier 2 in region 5 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0033",
+      "group_id": "syn-train-doc-0033",
+      "text": "Training example 33 for the billing queue with reference code trainref33 explains how the billing workflow step 16 is handled for plan tier 3 in region 6 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0034",
+      "group_id": "syn-train-doc-0034",
+      "text": "Training example 34 for the account queue with reference code trainref34 explains how the account workflow step 0 is handled for plan tier 4 in region 7 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0035",
+      "group_id": "syn-train-doc-0035",
+      "text": "Training example 35 for the howto queue with reference code trainref35 explains how the howto workflow step 1 is handled for plan tier 0 in region 8 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0036",
+      "group_id": "syn-train-doc-0036",
+      "text": "Training example 36 for the billing queue with reference code trainref36 explains how the billing workflow step 2 is handled for plan tier 1 in region 0 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0037",
+      "group_id": "syn-train-doc-0037",
+      "text": "Training example 37 for the account queue with reference code trainref37 explains how the account workflow step 3 is handled for plan tier 2 in region 1 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0038",
+      "group_id": "syn-train-doc-0038",
+      "text": "Training example 38 for the howto queue with reference code trainref38 explains how the howto workflow step 4 is handled for plan tier 3 in region 2 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0039",
+      "group_id": "syn-train-doc-0039",
+      "text": "Training example 39 for the billing queue with reference code trainref39 explains how the billing workflow step 5 is handled for plan tier 4 in region 3 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0040",
+      "group_id": "syn-train-doc-0040",
+      "text": "Training example 40 for the account queue with reference code trainref40 explains how the account workflow step 6 is handled for plan tier 0 in region 4 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0041",
+      "group_id": "syn-train-doc-0041",
+      "text": "Training example 41 for the howto queue with reference code trainref41 explains how the howto workflow step 7 is handled for plan tier 1 in region 5 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0042",
+      "group_id": "syn-train-doc-0042",
+      "text": "Training example 42 for the billing queue with reference code trainref42 explains how the billing workflow step 8 is handled for plan tier 2 in region 6 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0043",
+      "group_id": "syn-train-doc-0043",
+      "text": "Training example 43 for the account queue with reference code trainref43 explains how the account workflow step 9 is handled for plan tier 3 in region 7 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0044",
+      "group_id": "syn-train-doc-0044",
+      "text": "Training example 44 for the howto queue with reference code trainref44 explains how the howto workflow step 10 is handled for plan tier 4 in region 8 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0045",
+      "group_id": "syn-train-doc-0045",
+      "text": "Training example 45 for the billing queue with reference code trainref45 explains how the billing workflow step 11 is handled for plan tier 0 in region 0 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0046",
+      "group_id": "syn-train-doc-0046",
+      "text": "Training example 46 for the account queue with reference code trainref46 explains how the account workflow step 12 is handled for plan tier 1 in region 1 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0047",
+      "group_id": "syn-train-doc-0047",
+      "text": "Training example 47 for the howto queue with reference code trainref47 explains how the howto workflow step 13 is handled for plan tier 2 in region 2 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0048",
+      "group_id": "syn-train-doc-0048",
+      "text": "Training example 48 for the billing queue with reference code trainref48 explains how the billing workflow step 14 is handled for plan tier 3 in region 3 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0049",
+      "group_id": "syn-train-doc-0049",
+      "text": "Training example 49 for the account queue with reference code trainref49 explains how the account workflow step 15 is handled for plan tier 4 in region 4 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0050",
+      "group_id": "syn-train-doc-0050",
+      "text": "Training example 50 for the howto queue with reference code trainref50 explains how the howto workflow step 16 is handled for plan tier 0 in region 5 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0051",
+      "group_id": "syn-train-doc-0051",
+      "text": "Training example 51 for the billing queue with reference code trainref51 explains how the billing workflow step 0 is handled for plan tier 1 in region 6 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0052",
+      "group_id": "syn-train-doc-0052",
+      "text": "Training example 52 for the account queue with reference code trainref52 explains how the account workflow step 1 is handled for plan tier 2 in region 7 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0053",
+      "group_id": "syn-train-doc-0053",
+      "text": "Training example 53 for the howto queue with reference code trainref53 explains how the howto workflow step 2 is handled for plan tier 3 in region 8 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0054",
+      "group_id": "syn-train-doc-0054",
+      "text": "Training example 54 for the billing queue with reference code trainref54 explains how the billing workflow step 3 is handled for plan tier 4 in region 0 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0055",
+      "group_id": "syn-train-doc-0055",
+      "text": "Training example 55 for the account queue with reference code trainref55 explains how the account workflow step 4 is handled for plan tier 0 in region 1 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0056",
+      "group_id": "syn-train-doc-0056",
+      "text": "Training example 56 for the howto queue with reference code trainref56 explains how the howto workflow step 5 is handled for plan tier 1 in region 2 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0057",
+      "group_id": "syn-train-doc-0057",
+      "text": "Training example 57 for the billing queue with reference code trainref57 explains how the billing workflow step 6 is handled for plan tier 2 in region 3 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0058",
+      "group_id": "syn-train-doc-0058",
+      "text": "Training example 58 for the account queue with reference code trainref58 explains how the account workflow step 7 is handled for plan tier 3 in region 4 with the standard checklist."
+    },
+    {
+      "id": "syn-train-0059",
+      "group_id": "syn-train-doc-0059",
+      "text": "Training example 59 for the howto queue with reference code trainref59 explains how the howto workflow step 8 is handled for plan tier 4 in region 5 with the standard checklist."
+    }
+  ],
+  "eval_records": [
+    {
+      "id": "syn-eval-0000",
+      "group_id": "syn-eval-doc-0000",
+      "text": "Evaluation case 0 for the billing queue with reference code evalref0 asks how the billing workflow step 0 is handled for plan tier 0 in region 0 under the current policy."
+    },
+    {
+      "id": "syn-eval-0001",
+      "group_id": "syn-eval-doc-0001",
+      "text": "Evaluation case 1 for the account queue with reference code evalref1 asks how the account workflow step 1 is handled for plan tier 1 in region 1 under the current policy."
+    },
+    {
+      "id": "syn-eval-0002",
+      "group_id": "syn-eval-doc-0002",
+      "text": "Evaluation case 2 for the howto queue with reference code evalref2 asks how the howto workflow step 2 is handled for plan tier 2 in region 2 under the current policy."
+    },
+    {
+      "id": "syn-eval-0003",
+      "group_id": "syn-eval-doc-0003",
+      "text": "Evaluation case 3 for the billing queue with reference code evalref3 asks how the billing workflow step 3 is handled for plan tier 3 in region 3 under the current policy."
+    },
+    {
+      "id": "syn-eval-0004",
+      "group_id": "syn-eval-doc-0004",
+      "text": "Evaluation case 4 for the account queue with reference code evalref4 asks how the account workflow step 4 is handled for plan tier 0 in region 4 under the current policy."
+    },
+    {
+      "id": "syn-eval-0005",
+      "group_id": "syn-eval-doc-0005",
+      "text": "Evaluation case 5 for the howto queue with reference code evalref5 asks how the howto workflow step 5 is handled for plan tier 1 in region 5 under the current policy."
+    },
+    {
+      "id": "syn-eval-0006",
+      "group_id": "syn-eval-doc-0006",
+      "text": "Evaluation case 6 for the billing queue with reference code evalref6 asks how the billing workflow step 6 is handled for plan tier 2 in region 6 under the current policy."
+    },
+    {
+      "id": "syn-eval-0007",
+      "group_id": "syn-eval-doc-0007",
+      "text": "Evaluation case 7 for the account queue with reference code evalref7 asks how the account workflow step 7 is handled for plan tier 3 in region 0 under the current policy."
+    },
+    {
+      "id": "syn-eval-0008",
+      "group_id": "syn-eval-doc-0008",
+      "text": "Evaluation case 8 for the howto queue with reference code evalref8 asks how the howto workflow step 8 is handled for plan tier 0 in region 1 under the current policy."
+    },
+    {
+      "id": "syn-eval-0009",
+      "group_id": "syn-eval-doc-0009",
+      "text": "Evaluation case 9 for the billing queue with reference code evalref9 asks how the billing workflow step 9 is handled for plan tier 1 in region 2 under the current policy."
+    },
+    {
+      "id": "syn-eval-0010",
+      "group_id": "syn-eval-doc-0010",
+      "text": "Evaluation case 10 for the account queue with reference code evalref10 asks how the account workflow step 10 is handled for plan tier 2 in region 3 under the current policy."
+    },
+    {
+      "id": "syn-eval-0011",
+      "group_id": "syn-eval-doc-0011",
+      "text": "Evaluation case 11 for the howto queue with reference code evalref11 asks how the howto workflow step 11 is handled for plan tier 3 in region 4 under the current policy."
+    },
+    {
+      "id": "syn-eval-0012",
+      "group_id": "syn-eval-doc-0012",
+      "text": "Evaluation case 12 for the billing queue with reference code evalref12 asks how the billing workflow step 12 is handled for plan tier 0 in region 5 under the current policy."
+    },
+    {
+      "id": "syn-eval-0013",
+      "group_id": "syn-eval-doc-0013",
+      "text": "Evaluation case 13 for the account queue with reference code evalref13 asks how the account workflow step 0 is handled for plan tier 1 in region 6 under the current policy."
+    },
+    {
+      "id": "syn-eval-0014",
+      "group_id": "syn-eval-doc-0014",
+      "text": "Evaluation case 14 for the howto queue with reference code evalref14 asks how the howto workflow step 1 is handled for plan tier 2 in region 0 under the current policy."
+    },
+    {
+      "id": "syn-eval-0015",
+      "group_id": "syn-eval-doc-0015",
+      "text": "Evaluation case 15 for the billing queue with reference code evalref15 asks how the billing workflow step 2 is handled for plan tier 3 in region 1 under the current policy."
+    },
+    {
+      "id": "syn-eval-0016",
+      "group_id": "syn-eval-doc-0016",
+      "text": "Evaluation case 16 for the account queue with reference code evalref16 asks how the account workflow step 3 is handled for plan tier 0 in region 2 under the current policy."
+    },
+    {
+      "id": "syn-eval-0017",
+      "group_id": "syn-eval-doc-0017",
+      "text": "Evaluation case 17 for the howto queue with reference code evalref17 asks how the howto workflow step 4 is handled for plan tier 1 in region 3 under the current policy."
+    },
+    {
+      "id": "syn-eval-0018",
+      "group_id": "syn-eval-doc-0018",
+      "text": "Evaluation case 18 for the billing queue with reference code evalref18 asks how the billing workflow step 5 is handled for plan tier 2 in region 4 under the current policy."
+    },
+    {
+      "id": "syn-eval-0019",
+      "group_id": "syn-eval-doc-0019",
+      "text": "Evaluation case 19 for the account queue with reference code evalref19 asks how the account workflow step 6 is handled for plan tier 3 in region 5 under the current policy."
+    },
+    {
+      "id": "syn-eval-0020",
+      "group_id": "syn-eval-doc-0020",
+      "text": "Evaluation case 20 for the howto queue with reference code evalref20 asks how the howto workflow step 7 is handled for plan tier 0 in region 6 under the current policy."
+    },
+    {
+      "id": "syn-eval-0021",
+      "group_id": "syn-eval-doc-0021",
+      "text": "Evaluation case 21 for the billing queue with reference code evalref21 asks how the billing workflow step 8 is handled for plan tier 1 in region 0 under the current policy."
+    },
+    {
+      "id": "syn-eval-0022",
+      "group_id": "syn-eval-doc-0022",
+      "text": "Evaluation case 22 for the account queue with reference code evalref22 asks how the account workflow step 9 is handled for plan tier 2 in region 1 under the current policy."
+    },
+    {
+      "id": "syn-eval-0023",
+      "group_id": "syn-eval-doc-0023",
+      "text": "Evaluation case 23 for the howto queue with reference code evalref23 asks how the howto workflow step 10 is handled for plan tier 3 in region 2 under the current policy."
+    },
+    {
+      "id": "syn-eval-0024",
+      "group_id": "syn-eval-doc-0024",
+      "text": "Evaluation case 24 for the billing queue with reference code evalref24 asks how the billing workflow step 11 is handled for plan tier 0 in region 3 under the current policy."
+    },
+    {
+      "id": "syn-eval-0025",
+      "group_id": "syn-eval-doc-0025",
+      "text": "Evaluation case 25 for the account queue with reference code evalref25 asks how the account workflow step 12 is handled for plan tier 1 in region 4 under the current policy."
+    },
+    {
+      "id": "syn-eval-0026",
+      "group_id": "syn-eval-doc-0026",
+      "text": "Evaluation case 26 for the howto queue with reference code evalref26 asks how the howto workflow step 0 is handled for plan tier 2 in region 5 under the current policy."
+    },
+    {
+      "id": "syn-eval-0027",
+      "group_id": "syn-eval-doc-0027",
+      "text": "Evaluation case 27 for the billing queue with reference code evalref27 asks how the billing workflow step 1 is handled for plan tier 3 in region 6 under the current policy."
+    },
+    {
+      "id": "syn-eval-0028",
+      "group_id": "syn-eval-doc-0028",
+      "text": "Evaluation case 28 for the account queue with reference code evalref28 asks how the account workflow step 2 is handled for plan tier 0 in region 0 under the current policy."
+    },
+    {
+      "id": "syn-eval-0029",
+      "group_id": "syn-eval-doc-0029",
+      "text": "Evaluation case 29 for the howto queue with reference code evalref29 asks how the howto workflow step 3 is handled for plan tier 1 in region 1 under the current policy."
+    },
+    {
+      "id": "syn-eval-0030",
+      "group_id": "syn-eval-doc-0030",
+      "text": "Evaluation case 30 for the billing queue with reference code evalref30 asks how the billing workflow step 4 is handled for plan tier 2 in region 2 under the current policy."
+    },
+    {
+      "id": "syn-eval-0031",
+      "group_id": "syn-eval-doc-0031",
+      "text": "Evaluation case 31 for the account queue with reference code evalref31 asks how the account workflow step 5 is handled for plan tier 3 in region 3 under the current policy."
+    },
+    {
+      "id": "syn-eval-0032",
+      "group_id": "syn-eval-doc-0032",
+      "text": "Evaluation case 32 for the howto queue with reference code evalref32 asks how the howto workflow step 6 is handled for plan tier 0 in region 4 under the current policy."
+    },
+    {
+      "id": "syn-eval-0033",
+      "group_id": "syn-eval-doc-0033",
+      "text": "Evaluation case 33 for the billing queue with reference code evalref33 asks how the billing workflow step 7 is handled for plan tier 1 in region 5 under the current policy."
+    },
+    {
+      "id": "syn-eval-0034",
+      "group_id": "syn-eval-doc-0034",
+      "text": "Evaluation case 34 for the account queue with reference code evalref34 asks how the account workflow step 8 is handled for plan tier 2 in region 6 under the current policy."
+    },
+    {
+      "id": "syn-eval-0035",
+      "group_id": "syn-eval-doc-0035",
+      "text": "Evaluation case 35 for the howto queue with reference code evalref35 asks how the howto workflow step 9 is handled for plan tier 3 in region 0 under the current policy."
+    },
+    {
+      "id": "syn-eval-0036",
+      "group_id": "syn-eval-doc-0036",
+      "text": "Evaluation case 36 for the billing queue with reference code evalref36 asks how the billing workflow step 10 is handled for plan tier 0 in region 1 under the current policy."
+    },
+    {
+      "id": "syn-eval-0037",
+      "group_id": "syn-eval-doc-0037",
+      "text": "Evaluation case 37 for the account queue with reference code evalref37 asks how the account workflow step 11 is handled for plan tier 1 in region 2 under the current policy."
+    },
+    {
+      "id": "syn-eval-0038",
+      "group_id": "syn-eval-doc-0038",
+      "text": "Evaluation case 38 for the howto queue with reference code evalref38 asks how the howto workflow step 12 is handled for plan tier 2 in region 3 under the current policy."
+    },
+    {
+      "id": "syn-eval-0039",
+      "group_id": "syn-eval-doc-0039",
+      "text": "Evaluation case 39 for the billing queue with reference code evalref39 asks how the billing workflow step 0 is handled for plan tier 3 in region 4 under the current policy."
+    },
+    {
+      "id": "syn-eval-0040",
+      "group_id": "syn-eval-doc-0040",
+      "text": "Evaluation case 40 for the account queue with reference code evalref40 asks how the account workflow step 1 is handled for plan tier 0 in region 5 under the current policy."
+    },
+    {
+      "id": "syn-eval-0041",
+      "group_id": "syn-eval-doc-0041",
+      "text": "Evaluation case 41 for the howto queue with reference code evalref41 asks how the howto workflow step 2 is handled for plan tier 1 in region 6 under the current policy."
+    },
+    {
+      "id": "syn-eval-0042",
+      "group_id": "syn-eval-doc-0042",
+      "text": "Evaluation case 42 for the billing queue with reference code evalref42 asks how the billing workflow step 3 is handled for plan tier 2 in region 0 under the current policy."
+    },
+    {
+      "id": "syn-eval-0043",
+      "group_id": "syn-eval-doc-0043",
+      "text": "Evaluation case 43 for the account queue with reference code evalref43 asks how the account workflow step 4 is handled for plan tier 3 in region 1 under the current policy."
+    },
+    {
+      "id": "syn-eval-0044",
+      "group_id": "syn-eval-doc-0044",
+      "text": "Evaluation case 44 for the howto queue with reference code evalref44 asks how the howto workflow step 5 is handled for plan tier 0 in region 2 under the current policy."
+    },
+    {
+      "id": "syn-eval-0045",
+      "group_id": "syn-eval-doc-0045",
+      "text": "Evaluation case 45 for the billing queue with reference code evalref45 asks how the billing workflow step 6 is handled for plan tier 1 in region 3 under the current policy."
+    },
+    {
+      "id": "syn-eval-0046",
+      "group_id": "syn-eval-doc-0046",
+      "text": "Evaluation case 46 for the account queue with reference code evalref46 asks how the account workflow step 7 is handled for plan tier 2 in region 4 under the current policy."
+    },
+    {
+      "id": "syn-eval-0047",
+      "group_id": "syn-eval-doc-0047",
+      "text": "Evaluation case 47 for the howto queue with reference code evalref47 asks how the howto workflow step 8 is handled for plan tier 3 in region 5 under the current policy."
+    },
+    {
+      "id": "syn-eval-0048",
+      "group_id": "syn-eval-doc-0048",
+      "text": "Evaluation case 48 for the billing queue with reference code evalref48 asks how the billing workflow step 9 is handled for plan tier 0 in region 6 under the current policy."
+    },
+    {
+      "id": "syn-eval-0049",
+      "group_id": "syn-eval-doc-0049",
+      "text": "Evaluation case 49 for the account queue with reference code evalref49 asks how the account workflow step 10 is handled for plan tier 1 in region 0 under the current policy."
+    },
+    {
+      "id": "syn-eval-0050",
+      "group_id": "syn-eval-doc-0050",
+      "text": "Evaluation case 50 for the howto queue with reference code evalref50 asks how the howto workflow step 11 is handled for plan tier 2 in region 1 under the current policy."
+    },
+    {
+      "id": "syn-eval-0051",
+      "group_id": "syn-eval-doc-0051",
+      "text": "Evaluation case 51 for the billing queue with reference code evalref51 asks how the billing workflow step 12 is handled for plan tier 3 in region 2 under the current policy."
+    },
+    {
+      "id": "syn-eval-0052",
+      "group_id": "syn-eval-doc-0052",
+      "text": "Evaluation case 52 for the account queue with reference code evalref52 asks how the account workflow step 0 is handled for plan tier 0 in region 3 under the current policy."
+    },
+    {
+      "id": "syn-eval-0053",
+      "group_id": "syn-eval-doc-0053",
+      "text": "Evaluation case 53 for the howto queue with reference code evalref53 asks how the howto workflow step 1 is handled for plan tier 1 in region 4 under the current policy."
+    },
+    {
+      "id": "syn-eval-0054",
+      "group_id": "syn-eval-doc-0054",
+      "text": "Evaluation case 54 for the billing queue with reference code evalref54 asks how the billing workflow step 2 is handled for plan tier 2 in region 5 under the current policy."
+    },
+    {
+      "id": "syn-eval-0055",
+      "group_id": "syn-eval-doc-0055",
+      "text": "Evaluation case 55 for the account queue with reference code evalref55 asks how the account workflow step 3 is handled for plan tier 3 in region 6 under the current policy."
+    },
+    {
+      "id": "syn-eval-0056",
+      "group_id": "syn-eval-doc-0056",
+      "text": "Evaluation case 56 for the howto queue with reference code evalref56 asks how the howto workflow step 4 is handled for plan tier 0 in region 0 under the current policy."
+    },
+    {
+      "id": "syn-eval-0057",
+      "group_id": "syn-eval-doc-0057",
+      "text": "Evaluation case 57 for the billing queue with reference code evalref57 asks how the billing workflow step 5 is handled for plan tier 1 in region 1 under the current policy."
+    },
+    {
+      "id": "syn-eval-0058",
+      "group_id": "syn-eval-doc-0058",
+      "text": "Evaluation case 58 for the account queue with reference code evalref58 asks how the account workflow step 6 is handled for plan tier 2 in region 2 under the current policy."
+    },
+    {
+      "id": "syn-eval-0059",
+      "group_id": "syn-eval-doc-0059",
+      "text": "Evaluation case 59 for the howto queue with reference code evalref59 asks how the howto workflow step 7 is handled for plan tier 3 in region 3 under the current policy."
+    },
+    {
+      "id": "syn-eval-0060",
+      "group_id": "syn-eval-doc-0060",
+      "text": "Evaluation case 60 for the billing queue with reference code evalref60 asks how the billing workflow step 8 is handled for plan tier 0 in region 4 under the current policy."
+    },
+    {
+      "id": "syn-eval-0061",
+      "group_id": "syn-eval-doc-0061",
+      "text": "Evaluation case 61 for the account queue with reference code evalref61 asks how the account workflow step 9 is handled for plan tier 1 in region 5 under the current policy."
+    },
+    {
+      "id": "syn-eval-0062",
+      "group_id": "syn-eval-doc-0062",
+      "text": "Evaluation case 62 for the howto queue with reference code evalref62 asks how the howto workflow step 10 is handled for plan tier 2 in region 6 under the current policy."
+    },
+    {
+      "id": "syn-eval-0063",
+      "group_id": "syn-eval-doc-0063",
+      "text": "Evaluation case 63 for the billing queue with reference code evalref63 asks how the billing workflow step 11 is handled for plan tier 3 in region 0 under the current policy."
+    },
+    {
+      "id": "syn-eval-0064",
+      "group_id": "syn-eval-doc-0064",
+      "text": "Evaluation case 64 for the account queue with reference code evalref64 asks how the account workflow step 12 is handled for plan tier 0 in region 1 under the current policy."
+    },
+    {
+      "id": "syn-eval-0065",
+      "group_id": "syn-eval-doc-0065",
+      "text": "Evaluation case 65 for the howto queue with reference code evalref65 asks how the howto workflow step 0 is handled for plan tier 1 in region 2 under the current policy."
+    },
+    {
+      "id": "syn-eval-0066",
+      "group_id": "syn-eval-doc-0066",
+      "text": "Evaluation case 66 for the billing queue with reference code evalref66 asks how the billing workflow step 1 is handled for plan tier 2 in region 3 under the current policy."
+    },
+    {
+      "id": "syn-eval-0067",
+      "group_id": "syn-eval-doc-0067",
+      "text": "Evaluation case 67 for the account queue with reference code evalref67 asks how the account workflow step 2 is handled for plan tier 3 in region 4 under the current policy."
+    },
+    {
+      "id": "syn-eval-0068",
+      "group_id": "syn-eval-doc-0068",
+      "text": "Evaluation case 68 for the howto queue with reference code evalref68 asks how the howto workflow step 3 is handled for plan tier 0 in region 5 under the current policy."
+    },
+    {
+      "id": "syn-eval-0069",
+      "group_id": "syn-eval-doc-0069",
+      "text": "Evaluation case 69 for the billing queue with reference code evalref69 asks how the billing workflow step 4 is handled for plan tier 1 in region 6 under the current policy."
+    },
+    {
+      "id": "syn-eval-0070",
+      "group_id": "syn-eval-doc-0070",
+      "text": "Evaluation case 70 for the account queue with reference code evalref70 asks how the account workflow step 5 is handled for plan tier 2 in region 0 under the current policy."
+    },
+    {
+      "id": "syn-eval-0071",
+      "group_id": "syn-eval-doc-0071",
+      "text": "Evaluation case 71 for the howto queue with reference code evalref71 asks how the howto workflow step 6 is handled for plan tier 3 in region 1 under the current policy."
+    },
+    {
+      "id": "syn-eval-0072",
+      "group_id": "syn-eval-doc-0072",
+      "text": "Evaluation case 72 for the billing queue with reference code evalref72 asks how the billing workflow step 7 is handled for plan tier 0 in region 2 under the current policy."
+    },
+    {
+      "id": "syn-eval-0073",
+      "group_id": "syn-eval-doc-0073",
+      "text": "Evaluation case 73 for the account queue with reference code evalref73 asks how the account workflow step 8 is handled for plan tier 1 in region 3 under the current policy."
+    },
+    {
+      "id": "syn-eval-0074",
+      "group_id": "syn-eval-doc-0074",
+      "text": "Evaluation case 74 for the howto queue with reference code evalref74 asks how the howto workflow step 9 is handled for plan tier 2 in region 4 under the current policy."
+    },
+    {
+      "id": "syn-eval-0075",
+      "group_id": "syn-eval-doc-0075",
+      "text": "Evaluation case 75 for the billing queue with reference code evalref75 asks how the billing workflow step 10 is handled for plan tier 3 in region 5 under the current policy."
+    },
+    {
+      "id": "syn-eval-0076",
+      "group_id": "syn-eval-doc-0076",
+      "text": "Evaluation case 76 for the account queue with reference code evalref76 asks how the account workflow step 11 is handled for plan tier 0 in region 6 under the current policy."
+    },
+    {
+      "id": "syn-eval-0077",
+      "group_id": "syn-eval-doc-0077",
+      "text": "Evaluation case 77 for the howto queue with reference code evalref77 asks how the howto workflow step 12 is handled for plan tier 1 in region 0 under the current policy."
+    },
+    {
+      "id": "syn-eval-0078",
+      "group_id": "syn-eval-doc-0078",
+      "text": "Evaluation case 78 for the billing queue with reference code evalref78 asks how the billing workflow step 0 is handled for plan tier 2 in region 1 under the current policy."
+    },
+    {
+      "id": "syn-eval-0079",
+      "group_id": "syn-eval-doc-0079",
+      "text": "Evaluation case 79 for the account queue with reference code evalref79 asks how the account workflow step 1 is handled for plan tier 3 in region 2 under the current policy."
+    },
+    {
+      "id": "syn-eval-0080",
+      "group_id": "syn-eval-doc-0080",
+      "text": "Evaluation case 80 for the howto queue with reference code evalref80 asks how the howto workflow step 2 is handled for plan tier 0 in region 3 under the current policy."
+    },
+    {
+      "id": "syn-eval-0081",
+      "group_id": "syn-eval-doc-0081",
+      "text": "Evaluation case 81 for the billing queue with reference code evalref81 asks how the billing workflow step 3 is handled for plan tier 1 in region 4 under the current policy."
+    },
+    {
+      "id": "syn-eval-0082",
+      "group_id": "syn-eval-doc-0082",
+      "text": "Evaluation case 82 for the account queue with reference code evalref82 asks how the account workflow step 4 is handled for plan tier 2 in region 5 under the current policy."
+    },
+    {
+      "id": "syn-eval-0083",
+      "group_id": "syn-eval-doc-0083",
+      "text": "Evaluation case 83 for the howto queue with reference code evalref83 asks how the howto workflow step 5 is handled for plan tier 3 in region 6 under the current policy."
+    },
+    {
+      "id": "syn-eval-0084",
+      "group_id": "syn-eval-doc-0084",
+      "text": "Evaluation case 84 for the billing queue with reference code evalref84 asks how the billing workflow step 6 is handled for plan tier 0 in region 0 under the current policy."
+    },
+    {
+      "id": "syn-eval-0085",
+      "group_id": "syn-eval-doc-0085",
+      "text": "Evaluation case 85 for the account queue with reference code evalref85 asks how the account workflow step 7 is handled for plan tier 1 in region 1 under the current policy."
+    },
+    {
+      "id": "syn-eval-0086",
+      "group_id": "syn-eval-doc-0086",
+      "text": "Evaluation case 86 for the howto queue with reference code evalref86 asks how the howto workflow step 8 is handled for plan tier 2 in region 2 under the current policy."
+    },
+    {
+      "id": "syn-eval-0087",
+      "group_id": "syn-eval-doc-0087",
+      "text": "Evaluation case 87 for the billing queue with reference code evalref87 asks how the billing workflow step 9 is handled for plan tier 3 in region 3 under the current policy."
+    },
+    {
+      "id": "syn-eval-0088",
+      "group_id": "syn-eval-doc-0088",
+      "text": "Evaluation case 88 for the account queue with reference code evalref88 asks how the account workflow step 10 is handled for plan tier 0 in region 4 under the current policy."
+    },
+    {
+      "id": "syn-eval-0089",
+      "group_id": "syn-eval-doc-0089",
+      "text": "Evaluation case 89 for the howto queue with reference code evalref89 asks how the howto workflow step 11 is handled for plan tier 1 in region 5 under the current policy."
+    }
+  ],
+  "thresholds": {
+    "required_slices": [
+      "billing",
+      "account",
+      "howto"
+    ],
+    "min_candidate_score": 0.75,
+    "min_eval_cases": 60,
+    "min_slice_cases": 20
+  }
+}
