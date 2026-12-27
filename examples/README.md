@@ -10,4 +10,5 @@ fde-toolkit prompts examples/synthetic-prompt-registry.json list
 fde-toolkit readiness examples/synthetic-readiness-answers.json
 fde-toolkit gate examples/synthetic-gate-config.json
 fde-toolkit canary examples/synthetic-canary-config.json
+fde-toolkit shadow examples/synthetic-shadow-config.json
 ```

@@ -4,7 +4,7 @@ Run ``fde-toolkit demo`` for a full tour on synthetic data, or use the
 individual subcommands against real files: a RAG eval JSON file, a
 traces JSONL file, a readiness answers JSON file, a prompt registry
 JSON file, a deployment gate config JSON file, a canary rollout config
-JSON file, and the Markdown
+JSON file, a shadow comparison config JSON file, and the Markdown
 templates.
 """
 
@@ -27,6 +27,7 @@ from .evidence import (
     write_evidence_bundle,
 )
 from .canary import evaluate_canary, format_canary
+from .shadow import evaluate_shadow, format_shadow
 from .gate import evaluate_gate, format_gate
 from .prompt_registry import PromptRegistry
 from .rag_eval import RagCase, evaluate_rag_dataset
@@ -37,6 +38,7 @@ from .synthetic import (
     synthetic_rag_cases,
     synthetic_readiness_answers,
     synthetic_canary_signals,
+    synthetic_shadow_pairs,
     synthetic_registry,
     synthetic_traces,
 )
@@ -68,6 +70,7 @@ def run_demo(as_json: bool = False) -> dict:
     )
     bundle_check = verify_evidence_bundle(bundle)
     canary = evaluate_canary(**synthetic_canary_signals())
+    shadow = evaluate_shadow(pairs=synthetic_shadow_pairs())
     report = {
         "data_label": SYNTHETIC_LABEL,
         "rag_eval": {
@@ -84,6 +87,7 @@ def run_demo(as_json: bool = False) -> dict:
             "bundle_digest": bundle["digests"]["bundle"],
         },
         "canary_rollout": canary,
+        "shadow_comparison": shadow,
         "templates": [row["name"] for row in list_templates()],
     }
     if as_json:
@@ -140,6 +144,12 @@ def run_demo(as_json: bool = False) -> dict:
     print(format_canary(canary))
     print("The synthetic canary is slightly better on every guardrail,")
     print("so it promotes. Missing or undersized evidence would hold.")
+    print()
+    print("== Shadow comparison (synthetic paired records) ==")
+    print(format_shadow(shadow))
+    print("The synthetic candidate is non-inferior on every paired")
+    print("guardrail, so it advances. An interval straddling a margin")
+    print("would hold for more shadow traffic instead of guessing.")
     print()
     print("== Templates ==")
     for name in report["templates"]:
@@ -306,6 +316,43 @@ def _cmd_canary(args: argparse.Namespace) -> int:
     return {"promote": 0, "hold": 2, "rollback": 3}[report["verdict"]]
 
 
+def _load_shadow_config(path: str) -> dict:
+    config = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(config, dict):
+        raise ValueError("shadow config must be a JSON object")
+    known = {"pairs", "baseline", "candidate", "thresholds", "_label",
+             "data_label"}
+    unknown = sorted(set(config) - known)
+    if unknown:
+        raise ValueError(
+            f"unknown shadow config keys: {', '.join(unknown)}")
+    if "pairs" in config and ("baseline" in config
+                               or "candidate" in config):
+        raise ValueError(
+            "shadow config takes either pairs or baseline and "
+            "candidate, not both")
+    for key in ("pairs", "baseline", "candidate"):
+        if key in config and not isinstance(config[key], list):
+            raise ValueError(f"shadow config {key} must be a JSON list")
+    return {
+        "pairs": config.get("pairs"),
+        "baseline": config.get("baseline"),
+        "candidate": config.get("candidate"),
+        "thresholds": config.get("thresholds"),
+    }
+
+
+def _cmd_shadow(args: argparse.Namespace) -> int:
+    report = evaluate_shadow(**_load_shadow_config(args.file))
+    if args.json:
+        _print_json(report)
+    else:
+        print(format_shadow(report))
+    # Exit codes let CI tell the three verdicts apart: 0 advance,
+    # 2 hold, 3 reject.
+    return {"advance": 0, "hold": 2, "reject": 3}[report["verdict"]]
+
+
 def _signing_key(env_name: str | None) -> str | None:
     """Read a signing key from an environment variable, never argv.
 
@@ -404,8 +451,8 @@ def build_parser() -> argparse.ArgumentParser:
         description=(
             "Forward deployed engineer toolkit for GenAI: RAG eval, "
             "prompt registry, trace summaries, readiness scoring, "
-            "a deployment gate, a canary rollout decision, and "
-            "deployment templates."
+            "a deployment gate, a canary rollout decision, a shadow "
+            "mode comparison, and deployment templates."
         ),
     )
     parser.add_argument("--version", action="version", version=__version__)
@@ -485,6 +532,20 @@ def build_parser() -> argparse.ArgumentParser:
     )
     canary.add_argument("--json", action="store_true")
     canary.set_defaults(func=_cmd_canary)
+
+    shadow = sub.add_parser(
+        "shadow",
+        help="advance, hold, or reject a shadow candidate from paired "
+        "baseline and candidate records in a JSON config "
+        "(exit code 0 = advance, 2 = hold, 3 = reject)",
+    )
+    shadow.add_argument(
+        "file",
+        help="JSON object with pairs, or baseline and candidate record "
+        "lists joined on request_id, plus optional thresholds",
+    )
+    shadow.add_argument("--json", action="store_true")
+    shadow.set_defaults(func=_cmd_shadow)
 
     evidence = sub.add_parser(
         "evidence",

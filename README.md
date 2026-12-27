@@ -5,8 +5,9 @@ library only, no API keys, no vendor SDK. It covers the parts of a customer
 deployment that decide whether a pilot survives production: evaluation,
 prompt versioning, observability, readiness, one go or no-go deployment
 gate over those signals, a verifiable evidence bundle for each gate
-decision, a canary rollout decision once a slice is serving, and the
-paper trail from discovery to handoff.
+decision, a shadow mode comparison before a candidate serves anyone,
+a canary rollout decision once a slice is serving, and the paper
+trail from discovery to handoff.
 
 ## What is inside
 
@@ -19,6 +20,7 @@ paper trail from discovery to handoff.
 | `readiness` | Deployment readiness checklist scorer across use case, data, eval, security, reliability, observability, cost, and support |
 | `gate` | Deployment gate: one go or no-go verdict combining readiness, trace, and RAG eval signals against thresholds, failing closed on missing evidence |
 | `evidence` | Gate evidence bundles: inputs, effective thresholds, verdict, and SHA-256 digests in one JSON record, with verification by digest check plus gate recomputation and optional HMAC signing |
+| `shadow` | Shadow mode comparison: baseline and candidate records paired by request id, confidence intervals on the paired differences (error rate, latency, cost, quality) against non-inferiority margins, verdict advance, hold, or reject; an interval straddling a margin holds for more shadow traffic instead of guessing |
 | `canary` | Canary rollout decision: baseline vs canary trace and RAG signals against guardrail deltas (error rate, p95 latency, cost, faithfulness, recall), verdict promote, hold, or rollback, failing closed to hold on missing or undersized evidence |
 | `templates` | Eight Markdown templates from customer discovery to success review |
 | `synthetic` | Deterministic synthetic data for the demo and tests, labelled synthetic everywhere it appears |
@@ -77,6 +79,11 @@ BUNDLE_KEY=... fde-toolkit evidence verify bundle.json \
   --signing-key-env BUNDLE_KEY
 # Or in one step: gate --bundle-out bundle.json
 
+# Shadow comparison: advance, hold, or reject a candidate from
+# paired baseline and candidate records
+# (exit code 0 = advance, 2 = hold, 3 = reject)
+fde-toolkit shadow examples/synthetic-shadow-config.json
+
 # Canary rollout: promote, hold, or roll back from baseline and
 # canary signals in a JSON config
 # (exit code 0 = promote, 2 = hold, 3 = rollback)
@@ -126,6 +133,15 @@ gate = evaluate_gate(
     thresholds={"max_error_rate": 0.02, "min_traces": 100},
 )
 print(gate["verdict"], gate["reasons"])
+
+from fde_toolkit import evaluate_shadow
+
+shadow = evaluate_shadow(
+    baseline=baseline_records,   # one record per mirrored request
+    candidate=candidate_records, # joined on request_id
+    thresholds={"min_pairs": 500, "max_error_rate_delta": 0.005},
+)
+print(shadow["verdict"], shadow["reasons"])
 
 from fde_toolkit import evaluate_canary
 
@@ -182,6 +198,26 @@ print(decision["verdict"], decision["reasons"])
   the baseline and canary windows are comparable.
   `eval/run_canary_eval.py` measures the decision rule on seeded
   synthetic scenarios.
+- The shadow comparison is paired and statistical where the canary
+  decision is neither. Records join on `request_id`, so traffic mix
+  and request difficulty cancel out of the paired differences. Each
+  guardrail (error rate, latency, cost, quality) is a
+  non-inferiority test: the confidence interval on the mean paired
+  difference must sit entirely inside the margin to pass, entirely
+  beyond it to reject, and an interval straddling the margin holds
+  for more shadow traffic. That means a point estimate inside the
+  margin can still hold, and a point estimate beyond it can hold
+  instead of rejecting; both are the sample saying it cannot tell
+  yet, and shadow traffic is cheap. Join integrity fails closed and
+  outranks a rejection: duplicate ids, a low match rate, missing
+  fields, partial cost or quality coverage, and undersized samples
+  all hold, because a candidate that is not serving users never
+  needs a verdict on a broken join. Intervals are normal
+  approximations with no multiple comparison correction, and
+  repeatedly checking as pairs accumulate makes the stated
+  confidence optimistic; the docs in the module say so plainly.
+  `eval/run_shadow_eval.py` measures the decision rule on seeded
+  synthetic scenarios, including both straddle cases.
 - Templates leave unfilled `{{placeholders}}` visible. A half-filled
   deployment doc should look half-filled.
 - Evidence bundles make a gate decision auditable after the fact. A
@@ -249,6 +285,16 @@ Evidence bundle file: the JSON written by `evidence build` or
 `evidence verify`; do not edit it by hand, since any edit is exactly
 what verification detects.
 
+Shadow config file: a JSON object with either `pairs` (pre-joined
+records with `request_id` plus `baseline` and `candidate` mappings,
+or flat `baseline_error` style fields) or separate `baseline` and
+`candidate` record lists joined on `request_id`, plus an optional
+`thresholds` object overriding any `ShadowThresholds` field. Each
+record carries `error` (bool) or `status`, `latency_ms`, `cost_usd`,
+and `quality` (a 0 to 1 per request score, for example
+faithfulness). Missing fields and partial coverage hold the verdict:
+that is the fail-closed rule working as intended.
+
 Canary config file: a JSON object with `baseline` and `canary`
 sections, each holding `traces` (a `summarize_traces` result) and
 `rag` (an `evaluate_rag_dataset` result), plus an optional
@@ -289,6 +335,14 @@ Requires Python 3.10 or newer. No runtime dependencies.
   nothing to do with the change being rolled out. Segment the trace
   summaries before comparing when mix shift is plausible, and set
   the minimum samples from the traffic volume, not from habit.
+- Shadow intervals describe the mean paired difference, not the
+  tail. A candidate with the same mean latency and a worse p95 can
+  advance here and should be caught by the canary guardrails, which
+  watch p95. Read the reported median paired difference next to the
+  mean when latency or cost is heavy tailed, set the margins and
+  the minimum pairs before looking at the verdict, and do not keep
+  re-checking until it advances; that peeking spends the confidence
+  the interval claims.
 - The readiness checklist is a starting point. Add the items your
   regulated customers require, and keep the required flags honest.
 - An unsigned evidence bundle proves a record was not casually

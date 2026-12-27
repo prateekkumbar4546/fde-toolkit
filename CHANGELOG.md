@@ -1,5 +1,58 @@
 # Changelog
 
+## 0.6.0 - 2026-12-27
+
+Shadow mode comparison. The canary decision compares point estimates
+from two windows because a serving slice needs a decision. Before a
+candidate serves anyone, shadow mode mirrors live requests to it, and
+nothing said how to judge those paired records, or how much shadow
+traffic is enough to judge at all.
+
+- New `fde_toolkit.shadow` module. `evaluate_shadow` takes pre-joined
+  pairs or separate baseline and candidate record lists joined on
+  `request_id`, and computes every guardrail from the paired
+  differences, so traffic mix and request difficulty cancel out.
+  Guardrails cover error rate, latency, cost, and a per request
+  quality score. Error rate and quality margins are absolute
+  fractions; latency and cost margins are relative to the baseline
+  mean. Every guardrail reports baseline and candidate means, the
+  paired delta, its confidence interval, the margin, the pair count,
+  and a reason; the error guardrail also reports discordant pairs.
+- Each guardrail is a non-inferiority test, not a point estimate
+  comparison. The interval entirely inside the margin passes,
+  entirely beyond it rejects, and straddling it holds for more
+  shadow traffic. A point estimate inside the margin can therefore
+  hold, and a point estimate beyond it can hold instead of
+  rejecting; both are the sample saying it cannot tell yet, and
+  shadow traffic is cheap. Confidence level, margins, minimum
+  pairs, minimum match rate, and cost and quality coverage floors
+  are configurable. Intervals are normal approximations with no
+  multiple comparison correction, and sequential peeking makes the
+  stated confidence optimistic; the module docs say so.
+- Join integrity fails closed to hold and outranks a rejection:
+  duplicate request ids, records without an id, malformed records,
+  a match rate below the floor, missing fields, partial cost or
+  quality coverage, a zero baseline mean behind a relative delta,
+  and samples below the minimum all hold with explicit reasons. A
+  candidate is not serving users, so no verdict is owed on a broken
+  or biased join.
+- CLI: `fde-toolkit shadow <config.json>` reading pairs, or baseline
+  and candidate lists, plus optional thresholds; exit code 0 means
+  advance, 2 means hold, 3 means reject. The demo now includes the
+  shadow comparison over synthetic paired records, where it
+  advances. Synthetic shadow config example under `examples/`.
+- New seeded eval, `eval/run_shadow_eval.py`: 15 families, 40
+  synthetic scenarios each, seed 42. Clean and identical candidates
+  advance 40/40 each, as does a small quality drop. Severe error,
+  latency, cost, and quality regressions reject 40/40 each. The two
+  straddle families hold 40/40 each: an error point estimate inside
+  the margin whose interval straddles it, and one beyond the margin
+  whose interval straddles it. Noisy latency at the margin, missing
+  quality, partial cost coverage, duplicate ids, low match rate,
+  and undersized samples hold 40/40 each. Synthetic templates only;
+  counts describe the decision rule, not real traffic.
+- Test suite grows from 176 to 214 tests.
+
 ## 0.5.0 - 2026-12-26
 
 Canary rollout decision. The deployment gate says whether a change

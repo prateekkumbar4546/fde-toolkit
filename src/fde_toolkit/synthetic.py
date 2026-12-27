@@ -251,3 +251,37 @@ def synthetic_canary_signals() -> dict:
         "baseline": side(2000, 0.020, 1800.0, 0.0060, 0.90, 0.90),
         "canary": side(500, 0.018, 1750.0, 0.0058, 0.91, 0.91),
     }
+
+
+def synthetic_shadow_pairs(n: int = 400, seed: int = 7) -> list[dict]:
+    """Paired baseline and candidate shadow records, invented numbers.
+
+    The candidate is a little faster, a little cheaper, and scores a
+    little higher on quality on the same requests, with the same
+    error pattern, so the demo verdict is advance. Quality here is a
+    made up 0 to 1 score standing in for a per request faithfulness
+    or judge score.
+    """
+    rng = random.Random(seed)
+    pairs = []
+    for index in range(n):
+        base_latency = rng.uniform(900, 2600)
+        base_quality = min(0.99, max(0.55, rng.gauss(0.88, 0.06)))
+        is_error = rng.random() < 0.02
+        pairs.append({
+            "request_id": f"syn-shadow-{index:04d}",
+            "baseline": {
+                "error": is_error,
+                "latency_ms": round(base_latency, 1),
+                "cost_usd": round(rng.uniform(0.004, 0.009), 6),
+                "quality": round(base_quality, 4),
+            },
+            "candidate": {
+                "error": is_error,
+                "latency_ms": round(base_latency * rng.uniform(0.90, 0.99), 1),
+                "cost_usd": round(rng.uniform(0.0038, 0.0085), 6),
+                "quality": round(
+                    min(0.99, base_quality + rng.uniform(0.0, 0.02)), 4),
+            },
+        })
+    return pairs

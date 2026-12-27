@@ -16,6 +16,9 @@ Standard library only. Four working parts:
 - ``canary``: canary rollout decision (promote, hold, or roll back)
   comparing baseline and canary trace and RAG signals against
   guardrail deltas, failing closed to hold on missing evidence.
+- ``shadow``: shadow mode comparison (advance, hold, or reject) on
+  paired baseline and candidate records, with confidence intervals
+  on the paired differences against non-inferiority margins.
 - ``templates``: customer discovery to deployment Markdown templates.
 """
 
@@ -29,6 +32,7 @@ from .evidence import (
     write_evidence_bundle,
 )
 from .canary import CanaryThresholds, evaluate_canary, format_canary
+from .shadow import ShadowThresholds, evaluate_shadow, format_shadow
 from .gate import GateThresholds, evaluate_gate, format_gate
 from .prompt_registry import EvalRun, PromptRegistry, PromptVersion, compare_evals
 from .rag_eval import (
@@ -44,10 +48,11 @@ from .readiness import DEFAULT_CHECKLIST, score_readiness
 from .otel import load_traces_otlp, traces_from_otlp
 from .traces import Trace, load_traces_jsonl, summarize_traces
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 __all__ = [
     "CanaryThresholds",
+    "ShadowThresholds",
     "DEFAULT_CHECKLIST",
     "EvalRun",
     "GateThresholds",
@@ -60,10 +65,12 @@ __all__ = [
     "check_faithfulness",
     "compare_evals",
     "evaluate_canary",
+    "evaluate_shadow",
     "evaluate_gate",
     "evaluate_rag_dataset",
     "evaluate_retrieval",
     "format_canary",
+    "format_shadow",
     "format_gate",
     "load_traces_jsonl",
     "load_traces_otlp",
