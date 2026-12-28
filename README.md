@@ -9,8 +9,12 @@ decision, a shadow mode comparison before a candidate serves anyone,
 an inference budget gate that prices a candidate model against
 absolute cost, latency, token, and KV cache budgets, a checkpoint
 promotion gate that decides whether a fine-tuned checkpoint may
-replace its baseline, a canary rollout decision once a slice is
-serving, and the paper trail from discovery to handoff.
+replace its baseline, a prompt and config promotion gate that
+decides whether a new prompt or config version may replace the
+incumbent in production, on eval evidence pinned to that exact
+version and with a rollback target recorded, a canary rollout
+decision once a slice is serving, and the paper trail from
+discovery to handoff.
 
 ## What is inside
 
@@ -26,6 +30,7 @@ serving, and the paper trail from discovery to handoff.
 | `shadow` | Shadow mode comparison: baseline and candidate records paired by request id, confidence intervals on the paired differences (error rate, latency, cost, quality) against non-inferiority margins, verdict advance, hold, or reject; an interval straddling a margin holds for more shadow traffic instead of guessing |
 | `inference_budget` | Inference budget gate: per task candidate records against absolute budgets (cost per successful task, p95 latency, mean total and output tokens, KV cache hit rate floor, success rate floor), each judged by confidence interval, verdict within budget, hold, or over budget; budgets have no defaults and a run with none set holds instead of passing vacuously |
 | `checkpoint_gate` | Checkpoint promotion gate: fine-tuned checkpoint lineage agreement (parent, tokenizer, dataset and config digests, declared training record count), train and eval contamination checks (shared record id, exact normalized text, near duplicate shingle containment, shared group id), and paired eval regression overall and per slice against non-inferiority margins, verdict promote, hold, or reject |
+| `prompt_gate` | Prompt and config promotion gate: candidate and incumbent identity agreement (kind, name, version ordering, content digests), eval evidence pinned to the candidate and incumbent versions with a suite name, sample size, and pass rate or score with an interval per side, regression against the incumbent within a stated tolerance, a recorded rollback target, verdict promote, hold, or reject, plus a verifiable evidence bundle for the decision |
 | `canary` | Canary rollout decision: baseline vs canary trace and RAG signals against guardrail deltas (error rate, p95 latency, cost, faithfulness, recall), verdict promote, hold, or rollback, failing closed to hold on missing or undersized evidence |
 | `templates` | Eight Markdown templates from customer discovery to success review |
 | `synthetic` | Deterministic synthetic data for the demo and tests, labelled synthetic everywhere it appears |
@@ -103,6 +108,16 @@ fde-toolkit canary examples/synthetic-canary-config.json
 # checkpoint from lineage, paired eval scores, and train and eval
 # records (exit code 0 = promote, 2 = hold, 3 = reject)
 fde-toolkit checkpoint-gate examples/synthetic-checkpoint-gate-config.json
+
+# Prompt and config promotion gate: promote, hold, or reject a new
+# prompt or config version from candidate and incumbent identity,
+# pinned eval evidence, and a rollback target in a JSON config
+# (exit code 0 = promote, 2 = hold, 3 = reject). Record the decision
+# as an evidence bundle and verify it later (exit code 2 = invalid).
+fde-toolkit prompt-gate examples/synthetic-prompt-gate-config.json
+fde-toolkit prompt-gate examples/synthetic-prompt-gate-config.json \
+  --bundle-out bundle.json
+fde-toolkit prompt-gate-verify bundle.json
 
 # Templates: list them, or render one into a project folder
 fde-toolkit templates list
@@ -195,6 +210,60 @@ promotion = evaluate_checkpoint_promotion(
     thresholds={"required_slices": ["billing", "retention"]},
 )
 print(promotion["verdict"], promotion["reasons"])
+
+from fde_toolkit import (
+    build_prompt_gate_bundle,
+    content_digest,
+    evaluate_prompt_promotion,
+    verify_prompt_gate_bundle,
+)
+
+candidate = {
+    "kind": "prompt",            # or "config"
+    "name": "support-answer",
+    "version": "1.2.0",
+    "content_digest": content_digest(candidate_prompt_text),
+    "model": "model-a",
+}
+incumbent = {
+    "kind": "prompt",
+    "name": "support-answer",
+    "version": "1.1.0",
+    "content_digest": content_digest(incumbent_prompt_text),
+    "model": "model-a",
+}
+eval_evidence = {
+    # Pins: the evidence names the versions it measured, so an
+    # eval run on an older edit cannot promote this one.
+    "candidate_version": "1.2.0",
+    "incumbent_version": "1.1.0",
+    "candidate_digest": candidate["content_digest"],
+    "model": "model-a",
+    "suites": [
+        {
+            "suite": "support-eval",
+            "metric": "pass_rate",
+            # Pass counts get a Wilson interval from the gate;
+            # or supply score, ci_low, ci_high, confidence.
+            "candidate": {"n": 600, "passes": 558},
+            "incumbent": {"n": 600, "passes": 516},
+        },
+    ],
+}
+promotion = evaluate_prompt_promotion(
+    candidate=candidate,
+    incumbent=incumbent,
+    eval_evidence=eval_evidence,
+    rollback=incumbent,          # recorded before promotion
+    thresholds={"max_regression": 0.01, "min_sample_size": 200,
+                "required_suites": ["support-eval"]},
+)
+print(promotion["verdict"], promotion["reasons"])
+
+bundle = build_prompt_gate_bundle(
+    candidate=candidate, incumbent=incumbent,
+    eval_evidence=eval_evidence, rollback=incumbent)
+print(verify_prompt_gate_bundle(bundle)["valid"])
 
 from fde_toolkit import evaluate_canary
 
@@ -319,6 +388,36 @@ print(decision["verdict"], decision["reasons"])
   never sees. `eval/run_checkpoint_gate_eval.py` measures the
   decision rule on seeded synthetic scenarios, including the
   paraphrase family that promotes as a documented limit.
+- The prompt and config promotion gate decides at promotion time,
+  where the registry only versions and compares and the serving
+  gates only judge live signals. Promotion requires attached eval
+  evidence: a suite name, a sample size per side, and a pass rate
+  or score with an interval per side. Pass counts get a Wilson
+  interval computed by the gate; a supplied interval must state its
+  confidence level, contain its own score, and, for a pass rate,
+  not claim precision far beyond what the sample size supports.
+  Evidence is pinned to the candidate and incumbent versions, and
+  to the candidate content digest when recorded, so an eval run on
+  an older edit rejects instead of promoting the current one.
+  Duplicate suite records hold, because two records for one suite
+  is how a worse run gets dropped. Regression is a non-inferiority
+  test per suite against a stated tolerance: the whole interval
+  for the change inside the tolerance passes, entirely beyond it
+  rejects, and straddling it holds for a larger eval set. The
+  rollback target is recorded before promotion, with name, version,
+  and digest, and must not be the candidate itself. Missing
+  evidence, undersized samples, a missing required suite, and no
+  rollback target all hold; a measured violation rejects even when
+  other evidence is missing. The decision records as an evidence
+  bundle in the same style as the deployment gate bundle, verified
+  by digest check plus gate recomputation, with optional HMAC
+  signing. Evidence is aggregate, so the change interval treats the
+  sides as independent samples and is wider than a paired analysis;
+  that errs toward holding. The gate cannot tell whether the suite
+  resembles production traffic. `eval/run_prompt_gate_eval.py`
+  measures the decision rule on seeded synthetic scenarios,
+  including the wrong suite family that promotes as a documented
+  limit.
 - Templates leave unfilled `{{placeholders}}` visible. A half-filled
   deployment doc should look half-filled.
 - Evidence bundles make a gate decision auditable after the fact. A
@@ -429,6 +528,26 @@ comparison; both sides must use the same hashing. Any section may
 be omitted, but omitted evidence holds the promotion: that is the
 fail-closed rule working as intended.
 
+Prompt gate config file: a JSON object with `candidate` and
+`incumbent` identity (`kind` as `prompt` or `config`, `name`,
+`version`, `content_digest` as full SHA-256 hex of the prompt text
+or canonical config JSON, optional `model`), `eval_evidence` as
+either a list of suite records or an object with a `suites` list
+and pins (`candidate_version`, `incumbent_version`, optional
+`candidate_digest` and `model`) applying to every suite, `rollback`
+identity for the version to restore, and an optional `thresholds`
+object overriding any `PromptGateThresholds` field. Each suite
+record carries `suite`, optional `metric` (default `pass_rate`)
+and `direction`, and `candidate` and `incumbent` sides (`baseline`
+accepted for the incumbent), each with `n` and either `passes` or a
+`score` with `ci_low`, `ci_high`, and `confidence`; flat
+`candidate_n` style fields are accepted in place of nested sides.
+Any section may be omitted, but omitted evidence holds the
+promotion: that is the fail-closed rule working as intended. The
+bundle written by `prompt-gate --bundle-out` is verified with
+`prompt-gate-verify`; do not edit it by hand, since any edit is
+exactly what verification detects.
+
 Canary config file: a JSON object with `baseline` and `canary`
 sections, each holding `traces` (a `summarize_traces` result) and
 `rag` (an `evaluate_rag_dataset` result), plus an optional
@@ -493,6 +612,16 @@ Requires Python 3.10 or newer. No runtime dependencies.
   the digest was computed over; that binding belongs to the
   training pipeline. It also says nothing about whether the
   training data was licensed or consented.
+- Prompt gate evidence is aggregate, not per case, so the change
+  interval treats candidate and incumbent as independent samples.
+  When both sides ran the same cases, a paired analysis would be
+  tighter; this gate errs toward holding, and the shadow and
+  checkpoint gates are the paired tools. A supplied interval is
+  taken at its stated confidence apart from the sanity checks, and
+  no interval here proves the suite measures what production needs.
+  Name every suite that must pass in `required_suites`, set the
+  tolerance before looking at the evidence, and make sure the
+  content digest is computed over the artifact that will ship.
 - The readiness checklist is a starting point. Add the items your
   regulated customers require, and keep the required flags honest.
 - An unsigned evidence bundle proves a record was not casually

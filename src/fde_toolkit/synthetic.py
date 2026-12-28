@@ -413,3 +413,75 @@ def synthetic_checkpoint_gate_inputs(
             "min_candidate_score": 0.75,
         },
     }
+
+
+def synthetic_prompt_gate_inputs() -> dict:
+    """Prompt promotion inputs, invented identities and eval counts.
+
+    The candidate improves on the support suite, holds the safety
+    suite, and does not raise the error rate, with evidence pinned
+    to the candidate and incumbent versions and the incumbent
+    recorded as the rollback target, so the demo verdict is
+    promote. Digests are hashes of synthetic labels, not of any
+    real prompt.
+    """
+    candidate_digest = _synthetic_digest("support-answer-1.2.0")
+    incumbent_digest = _synthetic_digest("support-answer-1.1.0")
+    incumbent = {
+        "kind": "prompt",
+        "name": "support-answer",
+        "version": "1.1.0",
+        "content_digest": incumbent_digest,
+        "model": "model-a",
+    }
+    return {
+        "candidate": {
+            "kind": "prompt",
+            "name": "support-answer",
+            "version": "1.2.0",
+            "content_digest": candidate_digest,
+            "model": "model-a",
+        },
+        "incumbent": incumbent,
+        "eval_evidence": {
+            "candidate_version": "1.2.0",
+            "incumbent_version": "1.1.0",
+            "candidate_digest": candidate_digest,
+            "model": "model-a",
+            "suites": [
+                {
+                    "suite": "synthetic-support-eval",
+                    "metric": "pass_rate",
+                    "candidate": {"n": 600, "passes": 558},
+                    "incumbent": {"n": 600, "passes": 516},
+                },
+                {
+                    "suite": "synthetic-safety-eval",
+                    "metric": "pass_rate",
+                    "candidate": {"n": 1000, "passes": 990},
+                    "incumbent": {"n": 1000, "passes": 960},
+                },
+                {
+                    "suite": "synthetic-support-eval",
+                    "metric": "error_rate",
+                    "candidate": {
+                        "n": 2000, "score": 0.018,
+                        "ci_low": 0.013, "ci_high": 0.023,
+                        "confidence": 0.95,
+                    },
+                    "incumbent": {
+                        "n": 2000, "score": 0.020,
+                        "ci_low": 0.015, "ci_high": 0.025,
+                        "confidence": 0.95,
+                    },
+                },
+            ],
+        },
+        "rollback": dict(incumbent),
+        "thresholds": {
+            "max_regression": 0.01,
+            "min_sample_size": 200,
+            "required_suites": [
+                "synthetic-support-eval", "synthetic-safety-eval"],
+        },
+    }

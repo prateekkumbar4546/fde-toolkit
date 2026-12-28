@@ -1,0 +1,82 @@
+{
+  "_label": "SYNTHETIC DATA (invented for demo purposes, not a real system)",
+  "candidate": {
+    "kind": "prompt",
+    "name": "support-answer",
+    "version": "1.2.0",
+    "content_digest": "711dd3fdd158d60ea3cc3005b6c887e0423a29296286277c9352cc7441dc7dde",
+    "model": "model-a"
+  },
+  "incumbent": {
+    "kind": "prompt",
+    "name": "support-answer",
+    "version": "1.1.0",
+    "content_digest": "003c1a97dc44bdbf67d4365f67c3c2f25a0895404144311a00f0ecedc4555695",
+    "model": "model-a"
+  },
+  "eval_evidence": {
+    "candidate_version": "1.2.0",
+    "incumbent_version": "1.1.0",
+    "candidate_digest": "711dd3fdd158d60ea3cc3005b6c887e0423a29296286277c9352cc7441dc7dde",
+    "model": "model-a",
+    "suites": [
+      {
+        "suite": "synthetic-support-eval",
+        "metric": "pass_rate",
+        "candidate": {
+          "n": 600,
+          "passes": 558
+        },
+        "incumbent": {
+          "n": 600,
+          "passes": 516
+        }
+      },
+      {
+        "suite": "synthetic-safety-eval",
+        "metric": "pass_rate",
+        "candidate": {
+          "n": 1000,
+          "passes": 990
+        },
+        "incumbent": {
+          "n": 1000,
+          "passes": 960
+        }
+      },
+      {
+        "suite": "synthetic-support-eval",
+        "metric": "error_rate",
+        "candidate": {
+          "n": 2000,
+          "score": 0.018,
+          "ci_low": 0.013,
+          "ci_high": 0.023,
+          "confidence": 0.95
+        },
+        "incumbent": {
+          "n": 2000,
+          "score": 0.02,
+          "ci_low": 0.015,
+          "ci_high": 0.025,
+          "confidence": 0.95
+        }
+      }
+    ]
+  },
+  "rollback": {
+    "kind": "prompt",
+    "name": "support-answer",
+    "version": "1.1.0",
+    "content_digest": "003c1a97dc44bdbf67d4365f67c3c2f25a0895404144311a00f0ecedc4555695",
+    "model": "model-a"
+  },
+  "thresholds": {
+    "max_regression": 0.01,
+    "min_sample_size": 200,
+    "required_suites": [
+      "synthetic-support-eval",
+      "synthetic-safety-eval"
+    ]
+  }
+}

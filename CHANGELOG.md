@@ -1,5 +1,95 @@
 # Changelog
 
+## 0.9.0 - 2026-12-28
+
+Prompt and config promotion gate. The prompt registry versions
+prompts and compares eval runs, and the serving gates judge a
+candidate on live signals. Neither answers the promotion time
+question: may this exact prompt or config version replace the
+incumbent in production, on what evidence, and what do we roll
+back to if it misbehaves? That decision is often a quoted pass
+rate from an eval run nobody can locate, measured on a version
+that has since been edited, with no rollback target recorded
+until something breaks.
+
+- New `fde_toolkit.prompt_gate` module.
+  `evaluate_prompt_promotion` takes candidate and incumbent
+  identity, attached eval evidence, and a rollback target, and
+  returns promote, hold, or reject. Identity requires a kind
+  (`prompt` or `config`), a name, a version, and a full SHA-256
+  content digest per side; the name and kind must agree, the
+  candidate version must sort after the incumbent version, and a
+  shared version or shared digest rejects, because that is the
+  incumbent renamed, not a new version. `content_digest` hashes
+  prompt text as UTF-8 and config mappings over canonical JSON,
+  so key order does not change the digest.
+- Promotion requires attached eval evidence: at least one suite,
+  each with a suite name, a sample size per side, and a pass rate
+  or score with an interval per side. Pass counts get a Wilson
+  interval computed by the gate; a supplied interval must state
+  its confidence level, contain its own score, and, for a pass
+  rate, not claim precision far beyond what the sample size
+  supports. Evidence is pinned to the candidate and incumbent
+  versions, and to the candidate content digest when recorded, so
+  evidence measured on an older edit rejects; unpinned evidence
+  holds. When the candidate declares a model, the evidence must
+  name the same model. Duplicate suite records hold, because two
+  records for one suite is how a worse run gets dropped, and
+  required suites missing from the evidence hold.
+- Regression is a non-inferiority test per suite against a stated
+  tolerance (`max_regression`, in the metric's own units): the
+  whole interval for the candidate minus incumbent change inside
+  the tolerance passes, entirely beyond it rejects, and straddling
+  it holds for a larger eval set. Lower is better metrics such as
+  error rate are judged in the other direction. Evidence is
+  aggregate, so the change interval treats the sides as
+  independent samples and is wider than a paired analysis; that
+  errs toward holding, and the module docs say so.
+- The rollback target is recorded before promotion, with name,
+  version, and content digest. No target holds; a target that is
+  the candidate, shares its digest, belongs to another name or
+  kind, or sorts after the candidate rejects. Rolling back to
+  the incumbent is reported as such, an older recorded target is
+  allowed, and `require_rollback_is_incumbent` tightens that when
+  the deployment wants it. Missing identity, missing or
+  undersized evidence, and a straddling interval all hold with
+  explicit reasons; a measured violation rejects even when other
+  evidence is missing, and the reasons list names every hold next
+  to the rejection.
+- The decision records as an evidence bundle in the same style as
+  the deployment gate bundle: inputs, effective thresholds, the
+  report, a SHA-256 digest of each section over canonical JSON,
+  and an optional HMAC signature. `verify_prompt_gate_bundle`
+  re-checks every digest and recomputes the gate from the bundled
+  inputs, so an edited verdict, pass count, or rollback target is
+  detected; signature handling fails closed. A bundle of a held
+  or rejected promotion is still valid evidence.
+- CLI: `fde-toolkit prompt-gate <config.json>` reading candidate,
+  incumbent, eval evidence, rollback, and optional thresholds,
+  with `--bundle-out` and `--signing-key-env` as on the deployment
+  gate; exit code 0 means promote, 2 means hold, 3 means reject.
+  `fde-toolkit prompt-gate-verify <bundle.json>` verifies a
+  bundle, exit code 2 means invalid. The demo now includes the
+  gate over synthetic prompt inputs, where it promotes (support
+  suite pass rate change 0.07 on 600 cases per side, safety suite
+  change 0.03 on 1000 per side, error rate change -0.002, bundle
+  verified valid). Synthetic config example under `examples/`.
+- New seeded eval, `eval/run_prompt_gate_eval.py`: 21 families,
+  40 synthetic scenarios each, seed 42. A clean prompt and a clean
+  config promote 40/40 each. Regression beyond tolerance, error
+  rate regression, evidence on an older version, evidence digest
+  mismatch, rollback to the candidate, a shared digest with the
+  incumbent, and a version that does not increase reject 40/40
+  each. An interval straddling the tolerance, missing evidence,
+  an undersized sample, a score with no interval, fabricated
+  interval precision, a low confidence interval, duplicate suite
+  evidence, a missing required suite, unpinned evidence, and a
+  missing or digestless rollback target hold 40/40 each. A suite
+  that measures the wrong thing promotes 40/40, pinning the
+  documented limit. Synthetic templates only; counts describe the
+  decision rule, not real prompts or configs.
+- Test suite grows from 287 to 352 tests.
+
 ## 0.8.0 - 2026-12-27
 
 Checkpoint promotion gate for fine-tuned checkpoints. The shadow

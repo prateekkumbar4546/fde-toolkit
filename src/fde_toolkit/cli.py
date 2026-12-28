@@ -6,7 +6,7 @@ traces JSONL file, a readiness answers JSON file, a prompt registry
 JSON file, a deployment gate config JSON file, a canary rollout config
 JSON file, a shadow comparison config JSON file, an inference
 budget config JSON file, a checkpoint promotion config JSON file,
-and the Markdown templates.
+a prompt promotion config JSON file, and the Markdown templates.
 """
 
 from __future__ import annotations
@@ -33,6 +33,14 @@ from .checkpoint_gate import (
     format_checkpoint_gate,
 )
 from .inference_budget import evaluate_inference_budget, format_inference_budget
+from .prompt_gate import (
+    build_prompt_gate_bundle,
+    evaluate_prompt_promotion,
+    format_prompt_gate,
+    format_prompt_gate_bundle,
+    format_prompt_gate_verification,
+    verify_prompt_gate_bundle,
+)
 from .shadow import evaluate_shadow, format_shadow
 from .gate import evaluate_gate, format_gate
 from .prompt_registry import PromptRegistry
@@ -48,6 +56,7 @@ from .synthetic import (
     synthetic_checkpoint_gate_inputs,
     synthetic_inference_records,
     synthetic_inference_thresholds,
+    synthetic_prompt_gate_inputs,
     synthetic_shadow_pairs,
     synthetic_registry,
     synthetic_traces,
@@ -88,6 +97,14 @@ def run_demo(as_json: bool = False) -> dict:
     )
     checkpoint_gate = evaluate_checkpoint_promotion(
         **synthetic_checkpoint_gate_inputs())
+    prompt_gate_inputs = synthetic_prompt_gate_inputs()
+    prompt_gate = evaluate_prompt_promotion(**prompt_gate_inputs)
+    prompt_gate_bundle = build_prompt_gate_bundle(
+        **prompt_gate_inputs,
+        metadata={"environment": "synthetic-demo"},
+    )
+    prompt_gate_bundle_check = verify_prompt_gate_bundle(
+        prompt_gate_bundle)
     report = {
         "data_label": SYNTHETIC_LABEL,
         "rag_eval": {
@@ -107,6 +124,13 @@ def run_demo(as_json: bool = False) -> dict:
         "shadow_comparison": shadow,
         "inference_budget": inference_budget,
         "checkpoint_gate": checkpoint_gate,
+        "prompt_gate": prompt_gate,
+        "prompt_gate_bundle": {
+            "verdict": prompt_gate_bundle["report"]["verdict"],
+            "valid": prompt_gate_bundle_check["valid"],
+            "signed": prompt_gate_bundle_check["signed"],
+            "bundle_digest": prompt_gate_bundle["digests"]["bundle"],
+        },
         "templates": [row["name"] for row in list_templates()],
     }
     if as_json:
@@ -181,6 +205,18 @@ def run_demo(as_json: bool = False) -> dict:
     print("The synthetic checkpoint improves on every slice with a")
     print("clean lineage and no leaked eval records, so it promotes.")
     print("A leaked eval case or a collapsing slice would reject it.")
+    print()
+    print("== Prompt promotion gate (synthetic prompt version) ==")
+    print(format_prompt_gate(prompt_gate))
+    print(format_prompt_gate_bundle(prompt_gate_bundle))
+    print(
+        "  verification: "
+        f"{'valid' if prompt_gate_bundle_check['valid'] else 'INVALID'}")
+    print("The synthetic candidate clears every suite within the")
+    print("tolerance, with evidence pinned to its version and the")
+    print("incumbent recorded as the rollback target, so it promotes.")
+    print("Evidence from an older edit, or no rollback target,")
+    print("would hold it instead.")
     print()
     print("== Templates ==")
     for name in report["templates"]:
@@ -468,6 +504,67 @@ def _cmd_checkpoint_gate(args: argparse.Namespace) -> int:
     return {"promote": 0, "hold": 2, "reject": 3}[report["verdict"]]
 
 
+def _load_prompt_gate_config(path: str) -> dict:
+    config = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(config, dict):
+        raise ValueError("prompt gate config must be a JSON object")
+    known = {"candidate", "incumbent", "eval_evidence", "rollback",
+             "thresholds", "_label", "data_label"}
+    unknown = sorted(set(config) - known)
+    if unknown:
+        raise ValueError(
+            f"unknown prompt gate config keys: {', '.join(unknown)}")
+    for key in ("candidate", "incumbent", "rollback", "thresholds"):
+        if config.get(key) is not None \
+                and not isinstance(config[key], dict):
+            raise ValueError(
+                f"prompt gate config {key} must be a JSON object")
+    if "eval_evidence" in config and not isinstance(
+            config["eval_evidence"], (dict, list)):
+        raise ValueError(
+            "prompt gate config eval_evidence must be a JSON object "
+            "with a suites list, or a list of suite records")
+    return {
+        "candidate": config.get("candidate"),
+        "incumbent": config.get("incumbent"),
+        "eval_evidence": config.get("eval_evidence"),
+        "rollback": config.get("rollback"),
+        "thresholds": config.get("thresholds"),
+    }
+
+
+def _cmd_prompt_gate(args: argparse.Namespace) -> int:
+    inputs = _load_prompt_gate_config(args.file)
+    report = evaluate_prompt_promotion(**inputs)
+    if args.bundle_out:
+        bundle = build_prompt_gate_bundle(
+            **inputs,
+            signing_key=_signing_key(args.signing_key_env),
+        )
+        write_evidence_bundle(bundle, args.bundle_out)
+    if args.json:
+        _print_json(report)
+    else:
+        print(format_prompt_gate(report))
+        if args.bundle_out:
+            print(f"evidence bundle written to {args.bundle_out}")
+    # Exit codes let CI tell the three verdicts apart: 0 promote,
+    # 2 hold, 3 reject.
+    return {"promote": 0, "hold": 2, "reject": 3}[report["verdict"]]
+
+
+def _cmd_prompt_gate_verify(args: argparse.Namespace) -> int:
+    bundle = load_evidence_bundle(args.file)
+    report = verify_prompt_gate_bundle(
+        bundle, signing_key=_signing_key(args.signing_key_env))
+    if args.json:
+        _print_json(report)
+    else:
+        print(format_prompt_gate_verification(report))
+    # Exit code 2 signals "invalid bundle" so CI can gate on it.
+    return 0 if report["valid"] else 2
+
+
 def _signing_key(env_name: str | None) -> str | None:
     """Read a signing key from an environment variable, never argv.
 
@@ -568,7 +665,8 @@ def build_parser() -> argparse.ArgumentParser:
             "prompt registry, trace summaries, readiness scoring, "
             "a deployment gate, a canary rollout decision, a shadow "
             "mode comparison, an inference budget gate, a "
-            "checkpoint promotion gate, and deployment templates."
+            "checkpoint promotion gate, a prompt and config "
+            "promotion gate, and deployment templates."
         ),
     )
     parser.add_argument("--version", action="version", version=__version__)
@@ -691,6 +789,44 @@ def build_parser() -> argparse.ArgumentParser:
     )
     checkpoint_gate.add_argument("--json", action="store_true")
     checkpoint_gate.set_defaults(func=_cmd_checkpoint_gate)
+
+    prompt_gate = sub.add_parser(
+        "prompt-gate",
+        help="promote, hold, or reject a prompt or config version "
+        "from candidate and incumbent identity, pinned eval "
+        "evidence, and a rollback target in a JSON config "
+        "(exit code 0 = promote, 2 = hold, 3 = reject)",
+    )
+    prompt_gate.add_argument(
+        "file",
+        help="JSON object with candidate, incumbent, eval_evidence, "
+        "rollback, and optional thresholds",
+    )
+    prompt_gate.add_argument("--json", action="store_true")
+    prompt_gate.add_argument(
+        "--bundle-out",
+        help="also write a verifiable evidence bundle to this path",
+    )
+    prompt_gate.add_argument(
+        "--signing-key-env",
+        help="environment variable holding the bundle signing key",
+    )
+    prompt_gate.set_defaults(func=_cmd_prompt_gate)
+
+    prompt_gate_verify = sub.add_parser(
+        "prompt-gate-verify",
+        help="verify a prompt gate evidence bundle "
+        "(exit code 2 = invalid)",
+    )
+    prompt_gate_verify.add_argument(
+        "file", help="bundle JSON written by prompt-gate --bundle-out")
+    prompt_gate_verify.add_argument(
+        "--signing-key-env",
+        help="environment variable holding the bundle signing key; "
+        "the key itself never goes on the command line",
+    )
+    prompt_gate_verify.add_argument("--json", action="store_true")
+    prompt_gate_verify.set_defaults(func=_cmd_prompt_gate_verify)
 
     evidence = sub.add_parser(
         "evidence",

@@ -27,6 +27,12 @@ Standard library only. Four working parts:
   reject) for a fine-tuned checkpoint: lineage agreement, train and
   eval contamination and group leakage checks, and paired eval
   regression overall and per slice against non-inferiority margins.
+- ``prompt_gate``: prompt and config promotion gate (promote, hold,
+  or reject): identity agreement, eval evidence pinned to the
+  candidate and incumbent versions with a sample size and an
+  interval per suite, regression against the incumbent within a
+  stated tolerance, a recorded rollback target, and a verifiable
+  evidence bundle for the decision.
 - ``templates``: customer discovery to deployment Markdown templates.
 """
 
@@ -44,6 +50,16 @@ from .checkpoint_gate import (
     CheckpointGateThresholds,
     evaluate_checkpoint_promotion,
     format_checkpoint_gate,
+)
+from .prompt_gate import (
+    PromptGateThresholds,
+    build_prompt_gate_bundle,
+    content_digest,
+    evaluate_prompt_promotion,
+    format_prompt_gate,
+    format_prompt_gate_bundle,
+    format_prompt_gate_verification,
+    verify_prompt_gate_bundle,
 )
 from .inference_budget import (
     InferenceBudgetThresholds,
@@ -66,7 +82,7 @@ from .readiness import DEFAULT_CHECKLIST, score_readiness
 from .otel import load_traces_otlp, traces_from_otlp
 from .traces import Trace, load_traces_jsonl, summarize_traces
 
-__version__ = "0.8.0"
+__version__ = "0.9.0"
 
 __all__ = [
     "CanaryThresholds",
@@ -76,6 +92,7 @@ __all__ = [
     "DEFAULT_CHECKLIST",
     "EvalRun",
     "GateThresholds",
+    "PromptGateThresholds",
     "PromptRegistry",
     "PromptVersion",
     "RagCase",
@@ -84,11 +101,13 @@ __all__ = [
     "check_citation_coverage",
     "check_faithfulness",
     "compare_evals",
+    "content_digest",
     "evaluate_canary",
     "evaluate_checkpoint_promotion",
     "evaluate_shadow",
     "evaluate_gate",
     "evaluate_inference_budget",
+    "evaluate_prompt_promotion",
     "evaluate_rag_dataset",
     "evaluate_retrieval",
     "format_canary",
@@ -96,6 +115,9 @@ __all__ = [
     "format_shadow",
     "format_gate",
     "format_inference_budget",
+    "format_prompt_gate",
+    "format_prompt_gate_bundle",
+    "format_prompt_gate_verification",
     "load_traces_jsonl",
     "load_traces_otlp",
     "mean_reciprocal_rank",
@@ -104,10 +126,12 @@ __all__ = [
     "summarize_traces",
     "traces_from_otlp",
     "build_evidence_bundle",
+    "build_prompt_gate_bundle",
     "canonical_json",
     "format_evidence_bundle",
     "format_evidence_verification",
     "load_evidence_bundle",
     "verify_evidence_bundle",
+    "verify_prompt_gate_bundle",
     "write_evidence_bundle",
 ]
