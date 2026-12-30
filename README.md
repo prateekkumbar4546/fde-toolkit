@@ -14,8 +14,10 @@ decides whether a new prompt or config version may replace the
 incumbent in production, on eval evidence pinned to that exact
 version and with a rollback target recorded, a canary rollout
 decision once a slice is serving, an SLO burn rate gate that
-watches the error budget once a deployment is live, and the paper
-trail from discovery to handoff.
+watches the error budget once a deployment is live, an embedding
+and index promotion gate that decides whether a new embedding
+model or index version may take over from the incumbent, and the
+paper trail from discovery to handoff.
 
 ## What is inside
 
@@ -33,6 +35,7 @@ trail from discovery to handoff.
 | `checkpoint_gate` | Checkpoint promotion gate: fine-tuned checkpoint lineage agreement (parent, tokenizer, dataset and config digests, declared training record count), train and eval contamination checks (shared record id, exact normalized text, near duplicate shingle containment, shared group id), and paired eval regression overall and per slice against non-inferiority margins, verdict promote, hold, or reject |
 | `prompt_gate` | Prompt and config promotion gate: candidate and incumbent identity agreement (kind, name, version ordering, content digests), eval evidence pinned to the candidate and incumbent versions with a suite name, sample size, and pass rate or score with an interval per side, regression against the incumbent within a stated tolerance, a recorded rollback target, verdict promote, hold, or reject, plus a verifiable evidence bundle for the decision |
 | `slo_burn` | SLO burn rate and error budget gate: recent windows (total and bad event counts) judged by a Wilson interval on the bad event rate against fast and slow burn thresholds, verdict within budget, hold, or alert, with a remaining budget floor, per window budget consumption, and an exhaustion projection; missing, undersized, duplicated, or inconsistent windows fail closed to hold |
+| `embedding_gate` | Embedding and index promotion gate: writer and reader agreement with the candidate identity (index version, embedding model, dimension, normalization, distance metric), backfill coverage and stale fraction floors, probe vectors read back from the index checked against the declared dimension and unit normalization claim, and recall evidence pinned to the index versions judged per suite and slice against a regression tolerance, verdict promote, hold, or reject |
 | `canary` | Canary rollout decision: baseline vs canary trace and RAG signals against guardrail deltas (error rate, p95 latency, cost, faithfulness, recall), verdict promote, hold, or rollback, failing closed to hold on missing or undersized evidence |
 | `templates` | Eight Markdown templates from customer discovery to success review |
 | `synthetic` | Deterministic synthetic data for the demo and tests, labelled synthetic everywhere it appears |
@@ -125,6 +128,12 @@ fde-toolkit prompt-gate-verify bundle.json
 # in a JSON config
 # (exit code 0 = within budget, 2 = hold, 3 = alert)
 fde-toolkit slo-burn examples/synthetic-slo-burn-config.json
+
+# Embedding promotion gate: promote, hold, or reject a candidate
+# index from writer and reader agreement, backfill coverage,
+# probe vectors, and pinned recall evidence in a JSON config
+# (exit code 0 = promote, 2 = hold, 3 = reject)
+fde-toolkit embedding-gate examples/synthetic-embedding-gate-config.json
 
 # Templates: list them, or render one into a project folder
 fde-toolkit templates list
@@ -286,6 +295,55 @@ burn = evaluate_slo_burn(
     budget_remaining_fraction=0.72,
 )
 print(burn["verdict"], burn["reasons"])
+
+from fde_toolkit import evaluate_embedding_promotion
+
+candidate_index = {
+    "index_name": "support-docs",
+    "index_version": "12",
+    "embedding_model": "embed-model-b",
+    "dimension": 16,
+    "normalization": "unit",       # or "none"
+    "distance_metric": "cosine",   # or dot_product, euclidean
+}
+incumbent_index = {
+    "index_name": "support-docs",
+    "index_version": "11",
+    "embedding_model": "embed-model-a",
+    "dimension": 12,
+    "normalization": "unit",
+    "distance_metric": "cosine",
+}
+promotion = evaluate_embedding_promotion(
+    candidate=candidate_index,
+    incumbent=incumbent_index,
+    writer=candidate_index,   # who embeds documents
+    reader=candidate_index,   # who embeds queries
+    recall_evidence={
+        # Pins: the evidence names the index versions and model
+        # it measured, so recall from another index rejects.
+        "candidate_index_version": "12",
+        "incumbent_index_version": "11",
+        "candidate_embedding_model": "embed-model-b",
+        "suites": [
+            {
+                "suite": "support-recall",
+                "k": 10,
+                # Hit counts get a Wilson interval from the gate;
+                # or supply recall, ci_low, ci_high, confidence.
+                "candidate": {"n": 600, "hits": 558},
+                "incumbent": {"n": 600, "hits": 540},
+            },
+        ],
+    },
+    coverage={"indexed_documents": 9950,
+              "expected_documents": 10000,
+              "stale_documents": 40},
+    probe_vectors=probe_sample,  # vectors read back from the index
+    rollback=incumbent_index,    # kept readable until promotion
+    thresholds={"required_suites": ["support-recall"]},
+)
+print(promotion["verdict"], promotion["reasons"])
 
 from fde_toolkit import evaluate_canary
 
@@ -462,6 +520,38 @@ print(decision["verdict"], decision["reasons"])
   `eval/run_slo_burn_eval.py` measures the decision rule on seeded
   synthetic scenarios, including the wrong bad event definition
   family that stays within budget as a documented limit.
+- The embedding promotion gate decides at index takeover time,
+  where the RAG eval only scores retrieval quality and the prompt
+  gate only versions prompts. Index failures are mostly agreement
+  failures: a writer embedding documents with one model while the
+  reader embeds queries with another returns neighbours that mean
+  nothing and raises no error, and the same holds for a dimension,
+  normalization, or distance metric shipped to one side first, or
+  a model swapped in place under the incumbent index version so
+  no record shows the space changed. The gate checks writer and
+  reader agreement with the candidate identity field by field, and
+  a measured disagreement rejects. Backfill coverage and the stale
+  fraction hold instead of rejecting, because an unfinished
+  re-embedding can finish, while promoting before it does silently
+  drops the unindexed tail from results. Probe vectors read back
+  from the candidate index turn declared dimension and unit
+  normalization from claims into evidence: a dimension mismatch, a
+  non-finite value, a zero vector, or norms far from 1 under a
+  unit claim reject. Recall evidence is pinned to the candidate
+  and incumbent index versions and the candidate model, judged per
+  suite and slice as a non-inferiority test against a stated
+  tolerance, with hit counts getting a Wilson interval from the
+  gate. The rollback target is recorded before promotion and must
+  not be the candidate itself. Missing declarations, missing or
+  undersized recall evidence, duplicate suite records, and a
+  straddling interval all hold; a measured violation rejects even
+  when other evidence is missing. The gate cannot prove the writer
+  and reader declarations describe the deployed code, that the
+  probe sample came from the whole index rather than one healthy
+  shard, or that the judged queries resemble production queries.
+  `eval/run_embedding_gate_eval.py` measures the decision rule on
+  seeded synthetic scenarios, including the wrong suite family
+  that promotes as a documented limit.
 - Templates leave unfilled `{{placeholders}}` visible. A half-filled
   deployment doc should look half-filled.
 - Evidence bundles make a gate decision auditable after the fact. A
@@ -601,6 +691,26 @@ optional `budget_remaining_fraction` between 0 and 1. Any window
 may be omitted, but omitted or undersized windows hold the verdict:
 that is the fail-closed rule working as intended.
 
+Embedding gate config file: a JSON object with `candidate` and
+`incumbent` identity (`index_name`, `index_version`,
+`embedding_model`, `dimension`, `normalization` as `unit` or
+`none`, `distance_metric` as `cosine`, `dot_product`, or
+`euclidean`), `writer` and `reader` identity in the same shape,
+`recall_evidence` as either a list of suite records or an object
+with a `suites` list and pins (`candidate_index_version`,
+`incumbent_index_version`, `candidate_embedding_model`) applying
+to every suite, `coverage` (`indexed_documents`,
+`expected_documents`, `stale_documents`), `probe_vectors` (a list
+of vectors read back from the candidate index, as bare number
+lists or objects with `id` and `vector`), `rollback` identity for
+the index to restore, and an optional `thresholds` object
+overriding any `EmbeddingGateThresholds` field. Each recall suite
+record carries `suite`, `k`, optional `slice`, and `candidate` and
+`incumbent` sides, each with `n` and either `hits` or a `recall`
+score with `ci_low`, `ci_high`, and `confidence`. Any section may
+be omitted, but omitted evidence holds the promotion: that is the
+fail-closed rule working as intended.
+
 Canary config file: a JSON object with `baseline` and `canary`
 sections, each holding `traces` (a `summarize_traces` result) and
 `rag` (an `evaluate_rag_dataset` result), plus an optional
@@ -682,6 +792,15 @@ Requires Python 3.10 or newer. No runtime dependencies.
   put, and repeatedly re-checking as events accumulate makes the
   stated confidence optimistic. Set the thresholds and the minimum
   events with the service owner before looking at the verdict.
+- Embedding gate declarations are only as honest as the systems
+  reporting them. Read writer and reader identity from the running
+  configuration, draw probe vectors across shards and document
+  ages rather than from the newest segment, and judge recall on
+  queries that resemble production, including the slices where
+  retrieval is weakest. A dimension or model change needs a full
+  re-embedding behind the coverage number; the gate checks the
+  fraction, not which documents are missing, and the missing tail
+  is rarely random.
 - The readiness checklist is a starting point. Add the items your
   regulated customers require, and keep the required flags honest.
 - An unsigned evidence bundle proves a record was not casually

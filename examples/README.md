@@ -15,4 +15,5 @@ fde-toolkit inference-budget examples/synthetic-inference-budget-config.json
 fde-toolkit checkpoint-gate examples/synthetic-checkpoint-gate-config.json
 fde-toolkit prompt-gate examples/synthetic-prompt-gate-config.json
 fde-toolkit slo-burn examples/synthetic-slo-burn-config.json
+fde-toolkit embedding-gate examples/synthetic-embedding-gate-config.json
 ```

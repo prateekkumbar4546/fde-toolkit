@@ -501,3 +501,79 @@ def synthetic_slo_burn_inputs() -> dict:
         "thresholds": {"required_window_names": ["1h", "6h", "24h"]},
         "budget_remaining_fraction": 0.72,
     }
+
+
+def synthetic_embedding_gate_inputs(
+        n_probe: int = 64, seed: int = 17) -> dict:
+    """Embedding promotion inputs, invented index and vectors.
+
+    The candidate moves to a new embedding model at a larger
+    dimension, writer and reader both declare the candidate, the
+    backfill is 99.5 percent complete with a small stale share,
+    probe vectors are unit length at the declared dimension, and
+    recall improves on the overall suite and holds on the billing
+    slice, so the demo verdict is promote. Vectors are random unit
+    vectors at a toy dimension, not embeddings of anything.
+    """
+    rng = random.Random(seed)
+    dimension = 16
+    probe_vectors = []
+    for index in range(n_probe):
+        raw = [rng.gauss(0.0, 1.0) for _ in range(dimension)]
+        norm = sum(value * value for value in raw) ** 0.5
+        probe_vectors.append({
+            "id": f"syn-doc-{index:04d}",
+            "vector": [round(value / norm, 6) for value in raw],
+        })
+    candidate = {
+        "index_name": "support-docs",
+        "index_version": "12",
+        "embedding_model": "embed-model-b",
+        "dimension": dimension,
+        "normalization": "unit",
+        "distance_metric": "cosine",
+    }
+    incumbent = {
+        "index_name": "support-docs",
+        "index_version": "11",
+        "embedding_model": "embed-model-a",
+        "dimension": 12,
+        "normalization": "unit",
+        "distance_metric": "cosine",
+    }
+    return {
+        "candidate": candidate,
+        "incumbent": incumbent,
+        "writer": dict(candidate),
+        "reader": dict(candidate),
+        "recall_evidence": {
+            "candidate_index_version": "12",
+            "incumbent_index_version": "11",
+            "candidate_embedding_model": "embed-model-b",
+            "suites": [
+                {
+                    "suite": "synthetic-support-recall",
+                    "k": 10,
+                    "candidate": {"n": 600, "hits": 558},
+                    "incumbent": {"n": 600, "hits": 540},
+                },
+                {
+                    "suite": "synthetic-support-recall",
+                    "k": 10,
+                    "slice": "billing",
+                    "candidate": {"n": 2000, "hits": 1860},
+                    "incumbent": {"n": 2000, "hits": 1820},
+                },
+            ],
+        },
+        "coverage": {
+            "indexed_documents": 9950,
+            "expected_documents": 10000,
+            "stale_documents": 40,
+        },
+        "probe_vectors": probe_vectors,
+        "rollback": dict(incumbent),
+        "thresholds": {
+            "required_suites": ["synthetic-support-recall"],
+        },
+    }

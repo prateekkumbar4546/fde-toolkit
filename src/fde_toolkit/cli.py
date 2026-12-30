@@ -7,6 +7,7 @@ JSON file, a deployment gate config JSON file, a canary rollout config
 JSON file, a shadow comparison config JSON file, an inference
 budget config JSON file, a checkpoint promotion config JSON file,
 a prompt promotion config JSON file, an SLO burn config JSON file,
+an embedding promotion config JSON file,
 and the Markdown templates.
 """
 
@@ -44,6 +45,10 @@ from .prompt_gate import (
 )
 from .shadow import evaluate_shadow, format_shadow
 from .slo_burn import evaluate_slo_burn, format_slo_burn
+from .embedding_gate import (
+    evaluate_embedding_promotion,
+    format_embedding_gate,
+)
 from .gate import evaluate_gate, format_gate
 from .prompt_registry import PromptRegistry
 from .rag_eval import RagCase, evaluate_rag_dataset
@@ -61,6 +66,7 @@ from .synthetic import (
     synthetic_prompt_gate_inputs,
     synthetic_shadow_pairs,
     synthetic_slo_burn_inputs,
+    synthetic_embedding_gate_inputs,
     synthetic_registry,
     synthetic_traces,
 )
@@ -109,6 +115,8 @@ def run_demo(as_json: bool = False) -> dict:
     prompt_gate_bundle_check = verify_prompt_gate_bundle(
         prompt_gate_bundle)
     slo_burn = evaluate_slo_burn(**synthetic_slo_burn_inputs())
+    embedding_gate = evaluate_embedding_promotion(
+        **synthetic_embedding_gate_inputs())
     report = {
         "data_label": SYNTHETIC_LABEL,
         "rag_eval": {
@@ -136,6 +144,7 @@ def run_demo(as_json: bool = False) -> dict:
             "bundle_digest": prompt_gate_bundle["digests"]["bundle"],
         },
         "slo_burn": slo_burn,
+        "embedding_gate": embedding_gate,
         "templates": [row["name"] for row in list_templates()],
     }
     if as_json:
@@ -228,6 +237,14 @@ def run_demo(as_json: bool = False) -> dict:
     print("The synthetic windows burn below the slow threshold on")
     print("their whole intervals, so the verdict is within budget.")
     print("A straddling interval would hold instead of guessing.")
+    print()
+    print("== Embedding promotion gate (synthetic index) ==")
+    print(format_embedding_gate(embedding_gate))
+    print("The synthetic candidate moves to a new embedding model")
+    print("at a larger dimension with writer and reader in")
+    print("agreement, backfill nearly complete, and recall ahead")
+    print("on both suites, so it promotes. A reader still on the")
+    print("incumbent model would reject it.")
     print()
     print("== Templates ==")
     for name in report["templates"]:
@@ -426,6 +443,51 @@ def _cmd_slo_burn(args: argparse.Namespace) -> int:
     # Exit codes let CI tell the three verdicts apart: 0 within
     # budget, 2 hold, 3 alert.
     return {"within_budget": 0, "hold": 2, "alert": 3}[report["verdict"]]
+
+
+def _load_embedding_gate_config(path: str) -> dict:
+    config = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(config, dict):
+        raise ValueError("embedding gate config must be a JSON object")
+    known = {"candidate", "incumbent", "writer", "reader",
+             "recall_evidence", "coverage", "probe_vectors",
+             "rollback", "thresholds", "_label", "data_label"}
+    unknown = sorted(set(config) - known)
+    if unknown:
+        raise ValueError(
+            f"unknown embedding gate config keys: "
+            f"{', '.join(unknown)}")
+    for key in ("candidate", "incumbent", "writer", "reader",
+                "coverage", "rollback", "thresholds"):
+        if config.get(key) is not None \
+                and not isinstance(config[key], dict):
+            raise ValueError(
+                f"embedding gate config {key} must be a JSON object")
+    if config.get("probe_vectors") is not None \
+            and not isinstance(config["probe_vectors"], list):
+        raise ValueError(
+            "embedding gate config probe_vectors must be a JSON list")
+    if config.get("recall_evidence") is not None and not isinstance(
+            config["recall_evidence"], (dict, list)):
+        raise ValueError(
+            "embedding gate config recall_evidence must be a JSON "
+            "object with a suites list, or a list of suite records")
+    return {key: config.get(key) for key in (
+        "candidate", "incumbent", "writer", "reader",
+        "recall_evidence", "coverage", "probe_vectors", "rollback",
+        "thresholds")}
+
+
+def _cmd_embedding_gate(args: argparse.Namespace) -> int:
+    report = evaluate_embedding_promotion(
+        **_load_embedding_gate_config(args.file))
+    if args.json:
+        _print_json(report)
+    else:
+        print(format_embedding_gate(report))
+    # Exit codes let CI tell the three verdicts apart: 0 promote,
+    # 2 hold, 3 reject.
+    return {"promote": 0, "hold": 2, "reject": 3}[report["verdict"]]
 
 
 def _load_shadow_config(path: str) -> dict:
@@ -711,8 +773,8 @@ def build_parser() -> argparse.ArgumentParser:
             "a deployment gate, a canary rollout decision, a shadow "
             "mode comparison, an inference budget gate, a "
             "checkpoint promotion gate, a prompt and config "
-            "promotion gate, an SLO burn gate, and deployment "
-            "templates."
+            "promotion gate, an SLO burn gate, an embedding and "
+            "index promotion gate, and deployment templates."
         ),
     )
     parser.add_argument("--version", action="version", version=__version__)
@@ -887,6 +949,22 @@ def build_parser() -> argparse.ArgumentParser:
     )
     slo_burn.add_argument("--json", action="store_true")
     slo_burn.set_defaults(func=_cmd_slo_burn)
+
+    embedding_gate = sub.add_parser(
+        "embedding-gate",
+        help="promote, hold, or reject a candidate embedding index "
+        "from writer and reader agreement, backfill coverage, "
+        "probe vectors, and pinned recall evidence in a JSON "
+        "config (exit code 0 = promote, 2 = hold, 3 = reject)",
+    )
+    embedding_gate.add_argument(
+        "file",
+        help="JSON object with candidate, incumbent, writer, "
+        "reader, recall_evidence, coverage, probe_vectors, "
+        "rollback, and optional thresholds",
+    )
+    embedding_gate.add_argument("--json", action="store_true")
+    embedding_gate.set_defaults(func=_cmd_embedding_gate)
 
     evidence = sub.add_parser(
         "evidence",

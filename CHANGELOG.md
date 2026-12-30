@@ -1,5 +1,101 @@
 # Changelog
 
+## 0.11.0 - 2026-12-30
+
+Embedding and index promotion gate. The RAG eval scores retrieval
+quality, and the prompt gate decides whether a prompt version may
+replace the incumbent. Neither decides the index question that
+breaks retrieval quietly: may a new embedding model or index
+version take over, given who writes documents into it, who reads
+queries from it, how much of the corpus has been re-embedded, and
+what recall did on judged queries? Index failures are mostly
+agreement failures. A writer embedding documents with one model
+while the reader embeds queries with another returns neighbours
+that mean nothing and raises no error in most vector stores.
+
+- New `fde_toolkit.embedding_gate` module.
+  `evaluate_embedding_promotion` takes candidate and incumbent
+  index identity (index name and version, embedding model,
+  dimension, normalization, distance metric), writer and reader
+  declarations, pinned recall evidence, backfill coverage, probe
+  vectors read back from the candidate index, and a rollback
+  target, and returns promote, hold, or reject. Candidate and
+  incumbent must name the same index, and a changed model,
+  dimension, normalization, or metric under the incumbent version
+  rejects as an in-place mutation, because an embedding space
+  swapped in place leaves no record of the change. A version that
+  sorts before the incumbent rejects as a downgrade labelled as a
+  promotion.
+- Writer and reader agreement is checked field by field against
+  the candidate: index version, embedding model, dimension,
+  normalization, and distance metric, with common aliases accepted
+  (`l2` and `unit_length` for unit normalization, `dot` and
+  `inner_product` for dot product). A measured disagreement
+  rejects, because mixed embedding spaces do not get better with
+  more traffic. A missing declaration or field holds.
+- Backfill coverage holds instead of rejecting: indexed documents
+  against the expected corpus count must clear a floor (0.99 by
+  default) and the stale fraction must stay under a cap (0.01 by
+  default), because an unfinished re-embedding can finish, while
+  promoting before it does silently drops the unindexed tail from
+  results. Inconsistent counts and a missing stale count hold.
+- Probe vectors turn declared settings from claims into evidence.
+  Each vector must match the declared dimension, hold finite
+  values, and not be a zero vector; under a unit normalization
+  claim, norms must sit within a tolerance of 1, with a
+  configurable violation fraction allowance. Violations reject.
+  A missing or undersized probe sample and repeated document ids
+  hold. Norm statistics are reported either way.
+- Recall evidence is pinned to the candidate and incumbent index
+  versions and the candidate embedding model, so recall measured
+  on another index rejects and unpinned evidence holds. Each suite
+  carries a depth k, an optional slice, and candidate and
+  incumbent sides with a sample size plus hit counts or a recall
+  score with an interval. Hit counts get a Wilson interval from
+  the gate; a supplied interval must state its confidence, contain
+  its score, and not claim precision far beyond what the sample
+  size supports. Regression is a non-inferiority test per suite
+  and slice against a stated tolerance: the whole interval for
+  the change inside the tolerance passes, entirely beyond it
+  rejects, and straddling it holds for a larger judged set. An
+  optional absolute candidate recall floor works the same way.
+  Duplicate suite records, a missing required suite, and
+  undersized samples hold.
+- The rollback target is recorded before promotion, normally the
+  incumbent index kept readable. No target holds; a target that
+  is the candidate version or another index rejects, and
+  `require_rollback_is_incumbent` tightens the target to the
+  incumbent exactly. A measured violation rejects even when other
+  evidence is missing, and the reasons list names every hold next
+  to the rejection. The gate cannot prove the declarations
+  describe the deployed code, that the probe sample came from the
+  whole index rather than one healthy shard, or that the judged
+  queries resemble production queries; the module docs say so.
+- CLI: `fde-toolkit embedding-gate <config.json>` reading
+  candidate, incumbent, writer, reader, recall evidence, coverage,
+  probe vectors, rollback, and optional thresholds; exit code 0
+  means promote, 2 means hold, 3 means reject. The demo now
+  includes the gate over synthetic index inputs, where it promotes
+  (model and dimension change from 12 to 16 at a toy dimension,
+  coverage 0.995, recall change 0.030 overall and 0.020 on the
+  billing slice). Synthetic config example under `examples/`.
+- New seeded eval, `eval/run_embedding_gate_eval.py`: 23 families,
+  40 synthetic scenarios each, seed 42. A clean migration and a
+  same model reindex promote 40/40 each. Reader model skew,
+  writer dimension skew, normalization and metric skew, an
+  in-place mutation, recall regression, slice collapse under a
+  passing headline, probe norm violations, a zero probe vector,
+  a probe dimension mismatch, evidence pinned to another version,
+  and skew next to an incomplete backfill reject 40/40 each. A
+  straddling recall interval, missing or undersized recall
+  evidence, an incomplete backfill, a stale fraction above the
+  cap, a missing writer declaration, a duplicate suite, and a
+  missing rollback target hold 40/40 each. A recall suite over
+  easy queries promotes 40/40, pinning the documented limit.
+  Synthetic templates only; counts describe the decision rule,
+  not real indexes.
+- Test suite grows from 403 to 470 tests.
+
 ## 0.10.0 - 2026-12-30
 
 SLO burn rate and error budget gate. The canary decision compares

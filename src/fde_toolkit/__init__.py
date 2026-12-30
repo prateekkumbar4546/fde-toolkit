@@ -38,6 +38,13 @@ Standard library only. Four working parts:
   interval on its bad event rate against fast and slow burn
   thresholds, with a remaining budget floor and exhaustion
   projection.
+- ``embedding_gate``: embedding and index promotion gate (promote,
+  hold, or reject) for a new embedding model or index version:
+  writer and reader agreement with the candidate identity, backfill
+  coverage and stale fraction, probe vectors read back from the
+  index checked against the declared dimension and normalization,
+  and recall evidence pinned to the index versions judged against
+  a regression tolerance.
 - ``templates``: customer discovery to deployment Markdown templates.
 """
 
@@ -73,6 +80,11 @@ from .inference_budget import (
 )
 from .shadow import ShadowThresholds, evaluate_shadow, format_shadow
 from .slo_burn import SloBurnThresholds, evaluate_slo_burn, format_slo_burn
+from .embedding_gate import (
+    EmbeddingGateThresholds,
+    evaluate_embedding_promotion,
+    format_embedding_gate,
+)
 from .gate import GateThresholds, evaluate_gate, format_gate
 from .prompt_registry import EvalRun, PromptRegistry, PromptVersion, compare_evals
 from .rag_eval import (
@@ -88,7 +100,7 @@ from .readiness import DEFAULT_CHECKLIST, score_readiness
 from .otel import load_traces_otlp, traces_from_otlp
 from .traces import Trace, load_traces_jsonl, summarize_traces
 
-__version__ = "0.10.0"
+__version__ = "0.11.0"
 
 __all__ = [
     "CanaryThresholds",
@@ -96,6 +108,7 @@ __all__ = [
     "InferenceBudgetThresholds",
     "ShadowThresholds",
     "SloBurnThresholds",
+    "EmbeddingGateThresholds",
     "DEFAULT_CHECKLIST",
     "EvalRun",
     "GateThresholds",
@@ -113,6 +126,7 @@ __all__ = [
     "evaluate_checkpoint_promotion",
     "evaluate_shadow",
     "evaluate_slo_burn",
+    "evaluate_embedding_promotion",
     "evaluate_gate",
     "evaluate_inference_budget",
     "evaluate_prompt_promotion",
@@ -122,6 +136,7 @@ __all__ = [
     "format_checkpoint_gate",
     "format_shadow",
     "format_slo_burn",
+    "format_embedding_gate",
     "format_gate",
     "format_inference_budget",
     "format_prompt_gate",
