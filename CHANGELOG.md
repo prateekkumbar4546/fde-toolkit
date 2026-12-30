@@ -1,5 +1,69 @@
 # Changelog
 
+## 0.10.0 - 2026-12-30
+
+SLO burn rate and error budget gate. The canary decision compares
+a candidate against a baseline while a slice is serving, and the
+inference budget gate prices a candidate before a swap. Neither
+watches the service level objective once a deployment is live:
+how fast is the error budget burning over the last hour and the
+last day, and is that fast enough to act on now, or is it noise
+in a small window?
+
+- New `fde_toolkit.slo_burn` module. `evaluate_slo_burn` takes
+  recent windows (window length in hours plus total, bad, and
+  good event counts, any two of the three) and returns within
+  budget, hold, or alert. Burn rate is the observed bad event
+  rate divided by the rate the SLO allows, so 1 spends the budget
+  exactly as fast as the SLO window permits. Each window is
+  judged by a Wilson confidence interval on its bad event rate,
+  scaled into burn units: the whole interval at or above the
+  fast threshold (14.4 by default) is a fast burn alert, the
+  whole interval at or above the slow threshold (3 by default)
+  is a slow burn alert, the whole interval below the slow
+  threshold is within budget, and a straddling interval holds
+  for more events. A point estimate above the fast threshold can
+  therefore still hold on a small window; the defaults are
+  starting points in the shape of common multiwindow alerting
+  practice, not standards.
+- The gate fails closed to hold. No windows, a missing required
+  window (`required_window_names`, so a missing short window
+  cannot leave only a calm long one), duplicate window names,
+  unknown fields, inconsistent counts, a non-positive window
+  length, and a window below `min_events` all hold with explicit
+  reasons. A confirmed burn still alerts when another window is
+  broken, and the reasons list names every hold next to the
+  alert.
+- When the caller supplies `budget_remaining_fraction`, it is
+  checked against a floor (zero by default, so an exhausted
+  budget alerts even when the recent windows are calm), and each
+  window reports the fraction of the whole budget it consumed
+  and how many hours the remaining budget lasts if that window
+  burn rate continues. The projection is arithmetic on the
+  supplied numbers, not a forecast, and overlapping windows must
+  not have their consumption summed; the module docs say both
+  plainly. The gate does not fetch metrics, define bad events,
+  or page anyone.
+- CLI: `fde-toolkit slo-burn <config.json>` reading windows,
+  optional thresholds, and an optional remaining budget fraction,
+  exit code 0 means within budget, 2 means hold, 3 means alert.
+  The demo now includes the gate over synthetic windows, where it
+  is within budget (burn rates 0.4, 0.5, and 0.4 over 1, 6, and
+  24 hour windows at a 99.9 percent SLO, 72 percent of the
+  budget remaining). Synthetic config example under `examples/`.
+- New seeded eval, `eval/run_slo_burn_eval.py`: 13 families, 40
+  synthetic scenarios each, seed 42. Healthy windows stay within
+  budget 40/40. Fast burn, slow burn, an exhausted budget, and a
+  fast burn next to a broken window alert 40/40 each. An interval
+  straddling the slow threshold, an undersized severe burn, a
+  missing required window, a duplicate window, inconsistent
+  counts, an unknown field, and an invalid remaining fraction
+  hold 40/40 each. A wrong bad event definition that counts no
+  failures stays within budget 40/40, pinning the documented
+  limit. Synthetic templates only; counts describe the decision
+  rule, not real services.
+- Test suite grows from 352 to 403 tests.
+
 ## 0.9.0 - 2026-12-28
 
 Prompt and config promotion gate. The prompt registry versions

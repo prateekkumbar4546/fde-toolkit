@@ -6,7 +6,8 @@ traces JSONL file, a readiness answers JSON file, a prompt registry
 JSON file, a deployment gate config JSON file, a canary rollout config
 JSON file, a shadow comparison config JSON file, an inference
 budget config JSON file, a checkpoint promotion config JSON file,
-a prompt promotion config JSON file, and the Markdown templates.
+a prompt promotion config JSON file, an SLO burn config JSON file,
+and the Markdown templates.
 """
 
 from __future__ import annotations
@@ -42,6 +43,7 @@ from .prompt_gate import (
     verify_prompt_gate_bundle,
 )
 from .shadow import evaluate_shadow, format_shadow
+from .slo_burn import evaluate_slo_burn, format_slo_burn
 from .gate import evaluate_gate, format_gate
 from .prompt_registry import PromptRegistry
 from .rag_eval import RagCase, evaluate_rag_dataset
@@ -58,6 +60,7 @@ from .synthetic import (
     synthetic_inference_thresholds,
     synthetic_prompt_gate_inputs,
     synthetic_shadow_pairs,
+    synthetic_slo_burn_inputs,
     synthetic_registry,
     synthetic_traces,
 )
@@ -105,6 +108,7 @@ def run_demo(as_json: bool = False) -> dict:
     )
     prompt_gate_bundle_check = verify_prompt_gate_bundle(
         prompt_gate_bundle)
+    slo_burn = evaluate_slo_burn(**synthetic_slo_burn_inputs())
     report = {
         "data_label": SYNTHETIC_LABEL,
         "rag_eval": {
@@ -131,6 +135,7 @@ def run_demo(as_json: bool = False) -> dict:
             "signed": prompt_gate_bundle_check["signed"],
             "bundle_digest": prompt_gate_bundle["digests"]["bundle"],
         },
+        "slo_burn": slo_burn,
         "templates": [row["name"] for row in list_templates()],
     }
     if as_json:
@@ -217,6 +222,12 @@ def run_demo(as_json: bool = False) -> dict:
     print("incumbent recorded as the rollback target, so it promotes.")
     print("Evidence from an older edit, or no rollback target,")
     print("would hold it instead.")
+    print()
+    print("== SLO burn gate (synthetic windows) ==")
+    print(format_slo_burn(slo_burn))
+    print("The synthetic windows burn below the slow threshold on")
+    print("their whole intervals, so the verdict is within budget.")
+    print("A straddling interval would hold instead of guessing.")
     print()
     print("== Templates ==")
     for name in report["templates"]:
@@ -381,6 +392,40 @@ def _cmd_canary(args: argparse.Namespace) -> int:
     # Exit codes let CI tell the three verdicts apart: 0 promote,
     # 2 hold, 3 roll back.
     return {"promote": 0, "hold": 2, "rollback": 3}[report["verdict"]]
+
+
+def _load_slo_burn_config(path: str) -> dict:
+    config = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(config, dict):
+        raise ValueError("SLO burn config must be a JSON object")
+    known = {"windows", "thresholds", "budget_remaining_fraction",
+             "_label", "data_label"}
+    unknown = sorted(set(config) - known)
+    if unknown:
+        raise ValueError(
+            f"unknown SLO burn config keys: {', '.join(unknown)}")
+    if "windows" in config and not isinstance(config["windows"], list):
+        raise ValueError("SLO burn config windows must be a JSON list")
+    if "thresholds" in config \
+            and not isinstance(config["thresholds"], dict):
+        raise ValueError("SLO burn config thresholds must be a JSON object")
+    return {
+        "windows": config.get("windows"),
+        "thresholds": config.get("thresholds"),
+        "budget_remaining_fraction":
+            config.get("budget_remaining_fraction"),
+    }
+
+
+def _cmd_slo_burn(args: argparse.Namespace) -> int:
+    report = evaluate_slo_burn(**_load_slo_burn_config(args.file))
+    if args.json:
+        _print_json(report)
+    else:
+        print(format_slo_burn(report))
+    # Exit codes let CI tell the three verdicts apart: 0 within
+    # budget, 2 hold, 3 alert.
+    return {"within_budget": 0, "hold": 2, "alert": 3}[report["verdict"]]
 
 
 def _load_shadow_config(path: str) -> dict:
@@ -666,7 +711,8 @@ def build_parser() -> argparse.ArgumentParser:
             "a deployment gate, a canary rollout decision, a shadow "
             "mode comparison, an inference budget gate, a "
             "checkpoint promotion gate, a prompt and config "
-            "promotion gate, and deployment templates."
+            "promotion gate, an SLO burn gate, and deployment "
+            "templates."
         ),
     )
     parser.add_argument("--version", action="version", version=__version__)
@@ -827,6 +873,20 @@ def build_parser() -> argparse.ArgumentParser:
     )
     prompt_gate_verify.add_argument("--json", action="store_true")
     prompt_gate_verify.set_defaults(func=_cmd_prompt_gate_verify)
+
+    slo_burn = sub.add_parser(
+        "slo-burn",
+        help="within budget, hold, or alert from SLO burn windows "
+        "in a JSON config "
+        "(exit code 0 = within budget, 2 = hold, 3 = alert)",
+    )
+    slo_burn.add_argument(
+        "file",
+        help="JSON object with windows, optional thresholds, and "
+        "optional budget_remaining_fraction",
+    )
+    slo_burn.add_argument("--json", action="store_true")
+    slo_burn.set_defaults(func=_cmd_slo_burn)
 
     evidence = sub.add_parser(
         "evidence",

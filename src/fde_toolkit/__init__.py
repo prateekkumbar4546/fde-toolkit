@@ -33,6 +33,11 @@ Standard library only. Four working parts:
   interval per suite, regression against the incumbent within a
   stated tolerance, a recorded rollback target, and a verifiable
   evidence bundle for the decision.
+- ``slo_burn``: SLO burn rate and error budget gate (within budget,
+  hold, or alert) over recent windows, each judged by a Wilson
+  interval on its bad event rate against fast and slow burn
+  thresholds, with a remaining budget floor and exhaustion
+  projection.
 - ``templates``: customer discovery to deployment Markdown templates.
 """
 
@@ -67,6 +72,7 @@ from .inference_budget import (
     format_inference_budget,
 )
 from .shadow import ShadowThresholds, evaluate_shadow, format_shadow
+from .slo_burn import SloBurnThresholds, evaluate_slo_burn, format_slo_burn
 from .gate import GateThresholds, evaluate_gate, format_gate
 from .prompt_registry import EvalRun, PromptRegistry, PromptVersion, compare_evals
 from .rag_eval import (
@@ -82,13 +88,14 @@ from .readiness import DEFAULT_CHECKLIST, score_readiness
 from .otel import load_traces_otlp, traces_from_otlp
 from .traces import Trace, load_traces_jsonl, summarize_traces
 
-__version__ = "0.9.0"
+__version__ = "0.10.0"
 
 __all__ = [
     "CanaryThresholds",
     "CheckpointGateThresholds",
     "InferenceBudgetThresholds",
     "ShadowThresholds",
+    "SloBurnThresholds",
     "DEFAULT_CHECKLIST",
     "EvalRun",
     "GateThresholds",
@@ -105,6 +112,7 @@ __all__ = [
     "evaluate_canary",
     "evaluate_checkpoint_promotion",
     "evaluate_shadow",
+    "evaluate_slo_burn",
     "evaluate_gate",
     "evaluate_inference_budget",
     "evaluate_prompt_promotion",
@@ -113,6 +121,7 @@ __all__ = [
     "format_canary",
     "format_checkpoint_gate",
     "format_shadow",
+    "format_slo_burn",
     "format_gate",
     "format_inference_budget",
     "format_prompt_gate",

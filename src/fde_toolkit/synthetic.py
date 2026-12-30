@@ -485,3 +485,19 @@ def synthetic_prompt_gate_inputs() -> dict:
                 "synthetic-support-eval", "synthetic-safety-eval"],
         },
     }
+
+
+def synthetic_slo_burn_inputs() -> dict:
+    """Synthetic burn windows for a healthy service at a 99.9 SLO."""
+    return {
+        "windows": [
+            {"name": "1h", "window_hours": 1,
+             "total_events": 20000, "bad_events": 8},
+            {"name": "6h", "window_hours": 6,
+             "total_events": 120000, "bad_events": 60},
+            {"name": "24h", "window_hours": 24,
+             "total_events": 480000, "bad_events": 192},
+        ],
+        "thresholds": {"required_window_names": ["1h", "6h", "24h"]},
+        "budget_remaining_fraction": 0.72,
+    }

@@ -7,8 +7,8 @@ authors:
     given-names: Prateek Kumar
     orcid: "https://orcid.org/0009-0004-3194-6672"
   - name: "fde-toolkit contributors"
-version: 0.9.0
-date-released: 2026-12-28
+version: 0.10.0
+date-released: 2026-12-30
 license: MIT
 keywords:
   - genai
@@ -22,4 +22,4 @@ abstract: >-
   citation coverage), a prompt and version registry with eval comparison,
   an LLM observability trace summarizer, a deployment readiness checklist
   scorer, a deployment gate that combines those signals into one
-  go or no-go verdict, verifiable evidence bundles for gate decisions, a canary rollout decision comparing baseline and canary signals, a shadow mode comparison on paired records with confidence intervals against non-inferiority margins, an inference budget gate checking cost per successful task, p95 latency, token means, KV cache hit rate, and success rate against absolute budgets, a checkpoint promotion gate checking fine-tuned checkpoint lineage, train and eval contamination and group leakage, and paired eval regression per slice, a prompt and config promotion gate checking identity agreement, eval evidence pinned to the candidate and incumbent versions, regression against the incumbent within a stated tolerance, and a recorded rollback target, with a verifiable evidence bundle, and customer discovery to deployment templates.
+  go or no-go verdict, verifiable evidence bundles for gate decisions, a canary rollout decision comparing baseline and canary signals, a shadow mode comparison on paired records with confidence intervals against non-inferiority margins, an inference budget gate checking cost per successful task, p95 latency, token means, KV cache hit rate, and success rate against absolute budgets, a checkpoint promotion gate checking fine-tuned checkpoint lineage, train and eval contamination and group leakage, and paired eval regression per slice, a prompt and config promotion gate checking identity agreement, eval evidence pinned to the candidate and incumbent versions, regression against the incumbent within a stated tolerance, and a recorded rollback target, with a verifiable evidence bundle, an SLO burn rate and error budget gate judging recent windows by confidence interval against fast and slow burn thresholds, and customer discovery to deployment templates.

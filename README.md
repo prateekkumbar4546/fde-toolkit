@@ -13,8 +13,9 @@ replace its baseline, a prompt and config promotion gate that
 decides whether a new prompt or config version may replace the
 incumbent in production, on eval evidence pinned to that exact
 version and with a rollback target recorded, a canary rollout
-decision once a slice is serving, and the paper trail from
-discovery to handoff.
+decision once a slice is serving, an SLO burn rate gate that
+watches the error budget once a deployment is live, and the paper
+trail from discovery to handoff.
 
 ## What is inside
 
@@ -31,6 +32,7 @@ discovery to handoff.
 | `inference_budget` | Inference budget gate: per task candidate records against absolute budgets (cost per successful task, p95 latency, mean total and output tokens, KV cache hit rate floor, success rate floor), each judged by confidence interval, verdict within budget, hold, or over budget; budgets have no defaults and a run with none set holds instead of passing vacuously |
 | `checkpoint_gate` | Checkpoint promotion gate: fine-tuned checkpoint lineage agreement (parent, tokenizer, dataset and config digests, declared training record count), train and eval contamination checks (shared record id, exact normalized text, near duplicate shingle containment, shared group id), and paired eval regression overall and per slice against non-inferiority margins, verdict promote, hold, or reject |
 | `prompt_gate` | Prompt and config promotion gate: candidate and incumbent identity agreement (kind, name, version ordering, content digests), eval evidence pinned to the candidate and incumbent versions with a suite name, sample size, and pass rate or score with an interval per side, regression against the incumbent within a stated tolerance, a recorded rollback target, verdict promote, hold, or reject, plus a verifiable evidence bundle for the decision |
+| `slo_burn` | SLO burn rate and error budget gate: recent windows (total and bad event counts) judged by a Wilson interval on the bad event rate against fast and slow burn thresholds, verdict within budget, hold, or alert, with a remaining budget floor, per window budget consumption, and an exhaustion projection; missing, undersized, duplicated, or inconsistent windows fail closed to hold |
 | `canary` | Canary rollout decision: baseline vs canary trace and RAG signals against guardrail deltas (error rate, p95 latency, cost, faithfulness, recall), verdict promote, hold, or rollback, failing closed to hold on missing or undersized evidence |
 | `templates` | Eight Markdown templates from customer discovery to success review |
 | `synthetic` | Deterministic synthetic data for the demo and tests, labelled synthetic everywhere it appears |
@@ -118,6 +120,11 @@ fde-toolkit prompt-gate examples/synthetic-prompt-gate-config.json
 fde-toolkit prompt-gate examples/synthetic-prompt-gate-config.json \
   --bundle-out bundle.json
 fde-toolkit prompt-gate-verify bundle.json
+
+# SLO burn gate: within budget, hold, or alert from burn windows
+# in a JSON config
+# (exit code 0 = within budget, 2 = hold, 3 = alert)
+fde-toolkit slo-burn examples/synthetic-slo-burn-config.json
 
 # Templates: list them, or render one into a project folder
 fde-toolkit templates list
@@ -264,6 +271,21 @@ bundle = build_prompt_gate_bundle(
     candidate=candidate, incumbent=incumbent,
     eval_evidence=eval_evidence, rollback=incumbent)
 print(verify_prompt_gate_bundle(bundle)["valid"])
+
+from fde_toolkit import evaluate_slo_burn
+
+burn = evaluate_slo_burn(
+    windows=[
+        {"name": "1h", "window_hours": 1,
+         "total_events": 20000, "bad_events": 8},
+        {"name": "6h", "window_hours": 6,
+         "total_events": 120000, "bad_events": 60},
+    ],
+    thresholds={"slo_target": 0.999,
+                "required_window_names": ["1h", "6h"]},
+    budget_remaining_fraction=0.72,
+)
+print(burn["verdict"], burn["reasons"])
 
 from fde_toolkit import evaluate_canary
 
@@ -418,6 +440,28 @@ print(decision["verdict"], decision["reasons"])
   measures the decision rule on seeded synthetic scenarios,
   including the wrong suite family that promotes as a documented
   limit.
+- The SLO burn gate watches the error budget after launch, where
+  the canary decision only compares a candidate against a baseline
+  and the inference budget gate only prices a candidate. Burn rate
+  is the observed bad event rate over the rate the SLO allows, so
+  1 spends the budget exactly as fast as the SLO window permits.
+  Each window is judged by a Wilson interval scaled into burn
+  units: the whole interval at or above the fast threshold (14.4
+  by default) or the slow threshold (3 by default) alerts, the
+  whole interval below the slow threshold is within budget, and a
+  straddling interval holds for more events instead of paging on
+  a guess. That means a point estimate above the fast threshold
+  can still hold on a small window. No windows, a missing required
+  window, duplicate names, unknown fields, inconsistent counts,
+  and undersized windows all hold; a confirmed burn still alerts
+  when another window is broken. A supplied remaining budget
+  fraction is checked against a floor (zero by default, so an
+  exhausted budget alerts) and projected per window into hours
+  until exhaustion if that burn continues. Windows usually
+  overlap, so per window consumption must not be summed.
+  `eval/run_slo_burn_eval.py` measures the decision rule on seeded
+  synthetic scenarios, including the wrong bad event definition
+  family that stays within budget as a documented limit.
 - Templates leave unfilled `{{placeholders}}` visible. A half-filled
   deployment doc should look half-filled.
 - Evidence bundles make a gate decision auditable after the fact. A
@@ -548,6 +592,15 @@ bundle written by `prompt-gate --bundle-out` is verified with
 `prompt-gate-verify`; do not edit it by hand, since any edit is
 exactly what verification detects.
 
+SLO burn config file: a JSON object with `windows` (a list of
+objects with `window_hours`, at least two of `total_events`,
+`bad_events`, and `good_events`, and an optional `name`), an
+optional `thresholds` object overriding any `SloBurnThresholds`
+field (including `slo_target` and `required_window_names`), and an
+optional `budget_remaining_fraction` between 0 and 1. Any window
+may be omitted, but omitted or undersized windows hold the verdict:
+that is the fail-closed rule working as intended.
+
 Canary config file: a JSON object with `baseline` and `canary`
 sections, each holding `traces` (a `summarize_traces` result) and
 `rag` (an `evaluate_rag_dataset` result), plus an optional
@@ -622,6 +675,13 @@ Requires Python 3.10 or newer. No runtime dependencies.
   Name every suite that must pass in `required_suites`, set the
   tolerance before looking at the evidence, and make sure the
   content digest is computed over the artifact that will ship.
+- SLO burn thresholds are starting points, not standards, and the
+  gate cannot audit what counts as a bad event: define bad events
+  so real failures count, or calm windows prove nothing. The
+  exhaustion projection assumes the burn rate and traffic mix stay
+  put, and repeatedly re-checking as events accumulate makes the
+  stated confidence optimistic. Set the thresholds and the minimum
+  events with the service owner before looking at the verdict.
 - The readiness checklist is a starting point. Add the items your
   regulated customers require, and keep the required flags honest.
 - An unsigned evidence bundle proves a record was not casually
