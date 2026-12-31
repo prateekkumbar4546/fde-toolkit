@@ -1,5 +1,125 @@
 # Changelog
 
+## 0.16.0 - 2026-12-31
+
+Adapter promotion gate. The checkpoint gate judges a fine-tuned
+checkpoint and the quantization gate judges a compressed
+artifact, but nothing decided whether a LoRA style adapter may
+replace the incumbent adapter on the same base model. The
+adapter may have been trained against a different base revision
+or tokenizer, so it loads cleanly and steers weights it never
+saw. Its rank may exceed the maximum rank a serving surface was
+started with, so that surface refuses it or serves without it.
+Alpha and rank may imply a scale the training run never used,
+because a config was copied from another adapter. The declared
+trainable count may not match the bytes in the file, or may be
+a large fraction of the base model. Training may contain the
+eval cases, quality may hold on average while one slice
+collapses, the unmerged adapter may add latency on every token,
+and every surface may already hold as many resident adapters as
+its memory budget allows. None of these raise an error at
+training time; the deployment just serves worse.
+
+- New `fde_toolkit.adapter_gate` module.
+  `evaluate_adapter_promotion` takes candidate identity,
+  incumbent identity, the serving surfaces that will load the
+  candidate, paired records of the same cases under both
+  adapters, and a stated evaluation time, and returns promote,
+  hold, or reject. Candidate and incumbent must agree on base
+  model name, version, and digest, tokenizer digest, base
+  parameter count, and environment, with different adapter
+  digests and different versions; a disagreement rejects. A
+  candidate marked merged rejects, because a merged artifact is
+  a checkpoint, not an adapter, and rank, slot, and surface
+  checks do not describe it.
+- Configuration and size are checked as arithmetic. Rank and
+  alpha must be positive, the scaling mode must be named
+  (standard alpha over rank, or rank stabilized alpha over the
+  square root of rank), a declared scale must match the scale
+  the stated alpha, rank, and mode imply, and the effective
+  scale must sit under a ceiling (8 by default). Target
+  modules must be known names with no duplicates; an unknown
+  name holds, because a typo trains nothing and a custom module
+  cannot be verified. Dropout must sit in [0, 1) and the bias
+  mode must be known. Declared adapter bytes must sit within a
+  band (0.75 to 1.4 by default) around trainable parameter
+  count times bytes per parameter at the stated precision, and
+  the trainable fraction of the base model must sit under a
+  ceiling (0.05 by default).
+- Training provenance must be named and clean. The training
+  dataset digest must differ from the eval dataset digest and
+  training record ids must not overlap the paired eval cases;
+  overlap rejects, missing provenance holds. The recorded
+  rollback adapter must be the incumbent adapter; a missing
+  rollback record holds and a different one rejects.
+- Every declared serving surface must agree with the candidate
+  on environment, base model digest, and tokenizer digest,
+  must accept the candidate rank within its stated maximum
+  rank, and must have room for the swap: a free adapter slot or
+  the incumbent resident, and resident adapter bytes after the
+  swap inside the stated memory budget. A candidate already
+  resident on a surface rejects. Required surfaces can be
+  named, duplicate surface names hold, and omitting the surface
+  list holds.
+- Only paired records pinned to the candidate and incumbent
+  versions in the candidate environment count, with adapter
+  digests checked when present; a digest disagreement rejects,
+  and records of another version or environment are reported
+  and hold. Duplicate case ids hold. Quality is judged by a
+  confidence interval on the paired score difference against a
+  non-inferiority margin (0.01 by default), overall and per
+  slice (0.02 by default); a slice thinner than the slice
+  minimum holds rather than passing unjudged, and required
+  slices can be named. The latency ratio interval must sit at
+  or below a ceiling (1.10 by default, since an unmerged
+  adapter pays overhead on every token) with an optional
+  absolute p95 budget, the output token ratio interval must
+  sit inside a band (0.9 to 1.1 by default), and the error rate
+  delta interval must sit at or below its margin. The
+  measurement must sit inside a maximum age (30 days by
+  default); stale or future dated evidence holds. A measured
+  reject still reports when other evidence is missing, with
+  every hold named next to it. The gate cannot prove the
+  adapter was actually applied when the records ran, that the
+  target modules exist in the base architecture beyond being
+  known names, or that the slices cover production traffic;
+  the trainable count is checked against file size and base
+  size, not recomputed from layer widths, and the module docs
+  say so.
+- CLI: `fde-toolkit adapter-gate <config.json>` reading
+  candidate, baseline, surfaces, records, evaluated_at, and
+  optional thresholds; exit code 0 means promote, 2 means hold,
+  3 means reject. The demo now includes the gate over synthetic
+  paired records, where it reads promote (60 pinned records,
+  effective scale 2.0, trainable fraction 0.00525, declared to
+  theoretical size 1.0476, quality delta mean 0.00395, latency
+  ratio mean 1.02, candidate p95 latency 1326.0 ms, output
+  token ratio mean 1.000033, error rate delta 0.0). Synthetic
+  config example under `examples/`.
+- New seeded eval, `eval/run_adapter_gate_eval.py`: 36
+  families, 40 synthetic scenarios each, seed 42. A clean rank
+  16 candidate promotes 40/40. A base digest or tokenizer
+  mismatch, a merged candidate, a declared scale mismatch, an
+  effective scale past its ceiling, dropout outside its range,
+  a declared size too small or carrying too much overhead, a
+  trainable fraction past its ceiling, training digest or
+  record leakage, a surface rank limit, missing slot, memory
+  budget, or base disagreement, a quality or slice collapse, a
+  latency, output length, or error rate regression, a rollback
+  adapter that is not the incumbent, a record digest mismatch,
+  and training leakage next to a missing merged flag reject
+  40/40 each. A missing merged flag, an unknown target module,
+  missing training provenance, missing surfaces, a quality
+  interval straddling the margin, thin or unpinned records,
+  duplicate case ids, a missing required slice, a stale
+  measurement, and a missing rollback record hold 40/40 each.
+  An undeclared slice promotes 40/40, pinning the documented
+  limit. Synthetic templates only; counts describe the decision
+  rule, not real adapters. No adapter was trained or served for
+  this eval, and no family here can measure whether the scores
+  mean anything or the adapter was applied when records ran.
+- Test suite grows from 703 to 746 tests.
+
 ## 0.15.0 - 2026-12-31
 
 Quantization promotion gate. The inference budget gate prices a

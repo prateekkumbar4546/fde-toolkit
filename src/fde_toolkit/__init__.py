@@ -73,6 +73,14 @@ Standard library only. Four working parts:
   arithmetic against the stated bit width, calibration named
   and disjoint from the eval set, and paired quality, latency,
   output length, and error evidence pinned to both versions.
+- ``adapter_gate``: adapter promotion gate (promote, hold, or
+  reject) for a LoRA style adapter replacing the incumbent on
+  the same base model: base and tokenizer agreement, rank and
+  alpha scaling arithmetic, size against trainable parameters,
+  training provenance disjoint from the eval cases, serving
+  surface rank, slot, and memory capacity, and paired quality,
+  latency, output length, and error evidence pinned to both
+  versions.
 - ``templates``: customer discovery to deployment Markdown templates.
 """
 
@@ -133,6 +141,11 @@ from .quantization_gate import (
     evaluate_quantization_promotion,
     format_quantization_gate,
 )
+from .adapter_gate import (
+    AdapterGateThresholds,
+    evaluate_adapter_promotion,
+    format_adapter_gate,
+)
 from .gate import GateThresholds, evaluate_gate, format_gate
 from .prompt_registry import EvalRun, PromptRegistry, PromptVersion, compare_evals
 from .rag_eval import (
@@ -148,9 +161,10 @@ from .readiness import DEFAULT_CHECKLIST, score_readiness
 from .otel import load_traces_otlp, traces_from_otlp
 from .traces import Trace, load_traces_jsonl, summarize_traces
 
-__version__ = "0.15.0"
+__version__ = "0.16.0"
 
 __all__ = [
+    "AdapterGateThresholds",
     "CanaryThresholds",
     "CheckpointGateThresholds",
     "InferenceBudgetThresholds",
@@ -174,6 +188,7 @@ __all__ = [
     "check_faithfulness",
     "compare_evals",
     "content_digest",
+    "evaluate_adapter_promotion",
     "evaluate_canary",
     "evaluate_checkpoint_promotion",
     "evaluate_shadow",
@@ -188,6 +203,7 @@ __all__ = [
     "evaluate_quantization_promotion",
     "evaluate_rag_dataset",
     "evaluate_retrieval",
+    "format_adapter_gate",
     "format_canary",
     "format_checkpoint_gate",
     "format_shadow",

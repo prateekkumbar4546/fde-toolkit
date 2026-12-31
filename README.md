@@ -30,7 +30,12 @@ probes pinned to the exact model version and environment, a
 quantization promotion gate that decides whether a compressed
 artifact may replace its full precision baseline, on size
 arithmetic, calibration provenance, and paired quality and
-latency evidence pinned to both versions, and the paper trail
+latency evidence pinned to both versions, an adapter
+promotion gate that decides whether a LoRA style adapter may
+replace the incumbent on the same base model, on scaling and
+size arithmetic, training provenance disjoint from the eval
+cases, serving surface rank, slot, and memory capacity, and
+paired evidence pinned to both versions, and the paper trail
 from discovery to handoff.
 
 ## What is inside
@@ -54,6 +59,7 @@ from discovery to handoff.
 | `flag_gate` | Feature flag and kill switch readiness gate: flag identity with owner, expiry, and a safe default state, surface agreement on flag name, environment, and configuration digest with dynamic or short-cache evaluation and a safe fallback state, and a drill ledger pinned to the exact flag and environment judged on a Wilson interval for the success rate, the slowest successful flip against a propagation budget, drill recency, the observed safe state, and verified surface coverage, verdict ready, hold, or not ready |
 | `tokenizer_gate` | Tokenizer and chat template pinning gate: model identity with a pinned tokenizer revision, tokenizer and chat template digests, vocabulary size, special token ids inside the vocabulary, and stop tokens including the end of sequence id, surface agreement on the whole pairing with a context ceiling and an optional context floor, and a golden probe ledger pinned to the exact model version and environment judged on a Wilson interval for the success rate, the expected and observed golden token digests, observed end of sequence id and vocabulary, probe recency, and verified surface coverage, verdict ready, hold, or not ready |
 | `quantization_gate` | Quantization promotion gate: candidate and baseline agreement on base model, tokenizer, parameter count, and environment, declared size checked against parameter count times bits over eight, compression and peak memory ratios with device headroom, calibration named by digest and disjoint from the eval set, and paired records pinned to both versions judged by interval on quality overall and per slice, latency ratio and p95, output token ratio, and error rate delta, verdict promote, hold, or reject |
+| `adapter_gate` | Adapter promotion gate: candidate and incumbent agreement on base model, tokenizer, base parameter count, and environment, merged candidates refused as checkpoints, rank and alpha scaling arithmetic under standard or rank stabilized scaling with a declared scale check and a scale ceiling, known target modules, declared size checked against trainable parameters times bytes per parameter with a trainable fraction ceiling, training dataset and record ids disjoint from the eval set, serving surfaces checked for base and tokenizer agreement, maximum rank, adapter slots, and resident memory budget after the swap, and paired records pinned to both versions judged by interval on quality overall and per slice, latency ratio and p95, output token ratio, and error rate delta, verdict promote, hold, or reject |
 | `canary` | Canary rollout decision: baseline vs canary trace and RAG signals against guardrail deltas (error rate, p95 latency, cost, faithfulness, recall), verdict promote, hold, or rollback, failing closed to hold on missing or undersized evidence |
 | `templates` | Eight Markdown templates from customer discovery to success review |
 | `synthetic` | Deterministic synthetic data for the demo and tests, labelled synthetic everywhere it appears |
@@ -176,6 +182,13 @@ fde-toolkit tokenizer-gate examples/synthetic-tokenizer-gate-config.json
 # candidate and baseline identity and paired records in a JSON
 # config (exit code 0 = promote, 2 = hold, 3 = reject)
 fde-toolkit quantization-gate examples/synthetic-quantization-gate-config.json
+
+# Adapter promotion gate: promote, hold, or reject a LoRA
+# style adapter against the incumbent on the same base model
+# from candidate and incumbent identity, serving surfaces, and
+# paired records in a JSON config
+# (exit code 0 = promote, 2 = hold, 3 = reject)
+fde-toolkit adapter-gate examples/synthetic-adapter-gate-config.json
 
 # Templates: list them, or render one into a project folder
 fde-toolkit templates list

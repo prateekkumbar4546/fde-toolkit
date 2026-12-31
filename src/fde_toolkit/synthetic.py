@@ -881,3 +881,127 @@ def synthetic_quantization_gate_inputs() -> dict:
             "max_p95_latency_ms": 1500,
         },
     }
+
+
+def synthetic_adapter_gate_inputs() -> dict:
+    """Adapter promotion inputs, invented adapters and records.
+
+    A rank 16 candidate adapter replaces a rank 8 incumbent on
+    an invented 8 billion parameter base model. Sixty paired
+    synthetic records across three slices show a small quality
+    gain, a two percent latency overhead inside the ceiling,
+    near-equal output length, and no extra errors; the declared
+    size matches the trainable parameter arithmetic, training
+    records are disjoint from the eval cases, both surfaces
+    accept the rank and have room for the swap, and the
+    incumbent is the rollback adapter, so the demo verdict is
+    promote. Every number is invented; no adapter was trained
+    or served.
+    """
+    base_digest = _synthetic_digest("support-base-model-2.0.0")
+    tokenizer_digest = _synthetic_digest("support-tokenizer-files")
+    candidate_digest = _synthetic_digest("support-adapter-1.1.0")
+    baseline_digest = _synthetic_digest("support-adapter-1.0.0")
+    records = []
+    slices = ("general", "code", "math")
+    for index in range(60):
+        baseline_score = 0.80 + ((index * 7) % 13) * 0.008
+        delta = 0.004 + ((index * 5) % 7 - 3) * 0.001
+        baseline_latency = 900.0 + ((index * 11) % 17) * 25.0
+        baseline_tokens = 180 + ((index * 3) % 11) * 9
+        records.append({
+            "case_id": f"syn-adapter-{index + 1}",
+            "slice": slices[index % 3],
+            "candidate_version": "1.1.0",
+            "baseline_version": "1.0.0",
+            "environment": "production",
+            "candidate_digest": candidate_digest,
+            "baseline_digest": baseline_digest,
+            "baseline_score": round(baseline_score, 4),
+            "candidate_score": round(baseline_score + delta, 4),
+            "baseline_latency_ms": baseline_latency,
+            "candidate_latency_ms": round(baseline_latency * 1.02, 1),
+            "baseline_output_tokens": baseline_tokens,
+            "candidate_output_tokens": baseline_tokens + (index % 3 - 1),
+            "baseline_success": index % 30 != 29,
+            "candidate_success": index % 30 != 29,
+        })
+    identity = {
+        "environment": "production",
+        "base_model_name": "support-model",
+        "base_model_version": "2.0.0",
+        "base_model_digest": base_digest,
+        "tokenizer_digest": tokenizer_digest,
+        "base_parameter_count": 8_000_000_000,
+    }
+    modules = ["q_proj", "k_proj", "v_proj", "o_proj",
+               "gate_proj", "up_proj", "down_proj"]
+    resident = [baseline_digest,
+                _synthetic_digest("support-adapter-other-a"),
+                _synthetic_digest("support-adapter-other-b")]
+    return {
+        "candidate": {
+            "name": "support-adapter",
+            "version": "1.1.0",
+            **identity,
+            "adapter_digest": candidate_digest,
+            "adapter_type": "lora",
+            "merged": False,
+            "rank": 16,
+            "alpha": 32,
+            "scaling_mode": "standard",
+            "declared_scale": 2.0,
+            "target_modules": modules,
+            "dropout": 0.05,
+            "bias": "none",
+            "precision": "bf16",
+            "bits": 16,
+            "trainable_parameter_count": 42_000_000,
+            "adapter_bytes": 88_000_000,
+            "training_dataset_digest": _synthetic_digest(
+                "support-adapter-training-data"),
+            "training_record_ids": [
+                f"syn-train-{index + 1}" for index in range(16)],
+            "eval_dataset_digest": _synthetic_digest(
+                "support-adapter-eval-data"),
+            "measured_at": "2026-12-29T09:00:00Z",
+            "rollback_adapter_digest": baseline_digest,
+        },
+        "baseline": {
+            "name": "support-adapter",
+            "version": "1.0.0",
+            **identity,
+            "adapter_digest": baseline_digest,
+            "adapter_type": "lora",
+            "rank": 8,
+            "alpha": 16,
+            "scaling_mode": "standard",
+            "target_modules": modules,
+            "precision": "bf16",
+            "bits": 16,
+            "trainable_parameter_count": 21_000_000,
+            "adapter_bytes": 44_000_000,
+        },
+        "surfaces": [
+            {
+                "name": name,
+                "environment": "production",
+                "base_model_digest": base_digest,
+                "tokenizer_digest": tokenizer_digest,
+                "max_rank": 32,
+                "adapter_slots": 4,
+                "resident_adapter_digests": list(resident),
+                "resident_adapter_bytes": 200_000_000,
+                "adapter_memory_budget_bytes": 512_000_000,
+            }
+            for name in ("support-api", "support-worker")
+        ],
+        "records": records,
+        "evaluated_at": "2026-12-31T09:00:00Z",
+        "thresholds": {
+            "required_environment": "production",
+            "required_slices": ["general", "code", "math"],
+            "required_surfaces": ["support-api", "support-worker"],
+            "max_p95_latency_ms": 1500,
+        },
+    }
