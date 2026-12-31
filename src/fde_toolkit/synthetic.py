@@ -789,3 +789,95 @@ def synthetic_tokenizer_gate_inputs() -> dict:
             "required_context_tokens": 32768,
         },
     }
+
+
+def synthetic_quantization_gate_inputs() -> dict:
+    """Quantization promotion inputs, invented artifacts and records.
+
+    An int4 GPTQ candidate of an invented 8 billion parameter
+    model replaces its fp16 baseline. Sixty paired synthetic
+    records across three slices show a small quality delta
+    inside the margin, lower latency, near-equal output length,
+    and no extra errors; the declared size matches the bit
+    width arithmetic, calibration is named and disjoint from
+    the eval cases, and the baseline is the rollback artifact,
+    so the demo verdict is promote. Every number is invented;
+    no model was quantized or measured.
+    """
+    base_digest = _synthetic_digest("support-base-model-2.0.0")
+    tokenizer_digest = _synthetic_digest("support-tokenizer-files")
+    candidate_digest = _synthetic_digest("support-model-int4-2.0.0")
+    baseline_digest = _synthetic_digest("support-model-fp16-2.0.0")
+    records = []
+    slices = ("general", "code", "math")
+    for index in range(60):
+        baseline_score = 0.80 + ((index * 7) % 13) * 0.008
+        delta = -0.002 + ((index * 5) % 7 - 3) * 0.001
+        baseline_latency = 900.0 + ((index * 11) % 17) * 25.0
+        baseline_tokens = 180 + ((index * 3) % 11) * 9
+        records.append({
+            "case_id": f"syn-quant-{index + 1}",
+            "slice": slices[index % 3],
+            "candidate_version": "2.0.0-int4",
+            "baseline_version": "2.0.0",
+            "environment": "production",
+            "candidate_digest": candidate_digest,
+            "baseline_digest": baseline_digest,
+            "baseline_score": round(baseline_score, 4),
+            "candidate_score": round(baseline_score + delta, 4),
+            "baseline_latency_ms": baseline_latency,
+            "candidate_latency_ms": round(baseline_latency * 0.72, 1),
+            "baseline_output_tokens": baseline_tokens,
+            "candidate_output_tokens": baseline_tokens + (index % 3 - 1),
+            "baseline_success": index % 30 != 29,
+            "candidate_success": index % 30 != 29,
+        })
+    identity = {
+        "environment": "production",
+        "base_model_name": "support-model",
+        "base_model_version": "2.0.0",
+        "base_model_digest": base_digest,
+        "tokenizer_digest": tokenizer_digest,
+        "parameter_count": 8_000_000_000,
+    }
+    return {
+        "candidate": {
+            "name": "support-model",
+            "version": "2.0.0-int4",
+            **identity,
+            "artifact_digest": candidate_digest,
+            "method": "gptq",
+            "bits": 4,
+            "group_size": 128,
+            "scheme": "weight_only",
+            "weight_bytes": 4_600_000_000,
+            "peak_memory_bytes": 6_500_000_000,
+            "device_memory_bytes": 24_000_000_000,
+            "calibration_dataset_digest": _synthetic_digest(
+                "support-calibration-data"),
+            "calibration_sample_count": 512,
+            "calibration_record_ids": [
+                f"syn-cal-{index + 1}" for index in range(16)],
+            "eval_dataset_digest": _synthetic_digest(
+                "support-quant-eval-data"),
+            "measured_at": "2026-12-27T09:00:00Z",
+            "rollback_artifact_digest": baseline_digest,
+        },
+        "baseline": {
+            "name": "support-model",
+            "version": "2.0.0",
+            **identity,
+            "artifact_digest": baseline_digest,
+            "precision": "fp16",
+            "bits": 16,
+            "weight_bytes": 16_000_000_000,
+            "peak_memory_bytes": 19_000_000_000,
+        },
+        "records": records,
+        "evaluated_at": "2026-12-29T09:00:00Z",
+        "thresholds": {
+            "required_environment": "production",
+            "required_slices": ["general", "code", "math"],
+            "max_p95_latency_ms": 1500,
+        },
+    }

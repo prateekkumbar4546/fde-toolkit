@@ -9,7 +9,8 @@ budget config JSON file, a checkpoint promotion config JSON file,
 a prompt promotion config JSON file, an SLO burn config JSON file,
 an embedding promotion config JSON file, a rollback readiness
 config JSON file, a flag readiness config JSON file, a tokenizer
-pinning config JSON file, and the
+pinning config JSON file, a quantization promotion config JSON
+file, and the
 Markdown templates.
 """
 
@@ -60,6 +61,10 @@ from .tokenizer_gate import (
     evaluate_tokenizer_pinning,
     format_tokenizer_pinning,
 )
+from .quantization_gate import (
+    evaluate_quantization_promotion,
+    format_quantization_gate,
+)
 from .gate import evaluate_gate, format_gate
 from .prompt_registry import PromptRegistry
 from .rag_eval import RagCase, evaluate_rag_dataset
@@ -81,6 +86,7 @@ from .synthetic import (
     synthetic_flag_gate_inputs,
     synthetic_rollback_gate_inputs,
     synthetic_tokenizer_gate_inputs,
+    synthetic_quantization_gate_inputs,
     synthetic_registry,
     synthetic_traces,
 )
@@ -137,6 +143,8 @@ def run_demo(as_json: bool = False) -> dict:
         **synthetic_flag_gate_inputs())
     tokenizer_gate = evaluate_tokenizer_pinning(
         **synthetic_tokenizer_gate_inputs())
+    quantization_gate = evaluate_quantization_promotion(
+        **synthetic_quantization_gate_inputs())
     report = {
         "data_label": SYNTHETIC_LABEL,
         "rag_eval": {
@@ -168,6 +176,7 @@ def run_demo(as_json: bool = False) -> dict:
         "rollback_gate": rollback_gate,
         "flag_gate": flag_gate,
         "tokenizer_gate": tokenizer_gate,
+        "quantization_gate": quantization_gate,
         "templates": [row["name"] for row in list_templates()],
     }
     if as_json:
@@ -292,6 +301,16 @@ def run_demo(as_json: bool = False) -> dict:
     print("the verdict is ready. A floating tokenizer revision, a")
     print("template digest disagreement, or a golden digest")
     print("mismatch would read not ready instead.")
+    print()
+    print("== Quantization promotion gate (synthetic paired records) ==")
+    print(format_quantization_gate(quantization_gate))
+    print("Sixty paired synthetic records put the int4 candidate")
+    print("inside the quality margin on every slice with lower")
+    print("latency, near-equal output length, size arithmetic")
+    print("matching the bit width, and calibration disjoint from")
+    print("the eval cases, so it promotes. Calibration leakage, a")
+    print("collapsing slice, or a size label the bytes do not")
+    print("support would reject it instead.")
     print()
     print("== Templates ==")
     for name in report["templates"]:
@@ -652,6 +671,43 @@ def _cmd_tokenizer_gate(args: argparse.Namespace) -> int:
     return {"ready": 0, "hold": 2, "not_ready": 3}[report["verdict"]]
 
 
+def _load_quantization_gate_config(path: str) -> dict:
+    config = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(config, dict):
+        raise ValueError("quantization gate config must be a JSON object")
+    known = {"candidate", "baseline", "records", "evaluated_at",
+             "thresholds", "_label", "data_label"}
+    unknown = sorted(set(config) - known)
+    if unknown:
+        raise ValueError(
+            f"unknown quantization gate config keys: "
+            f"{', '.join(unknown)}")
+    for key in ("candidate", "baseline", "thresholds"):
+        if config.get(key) is not None \
+                and not isinstance(config[key], dict):
+            raise ValueError(
+                f"quantization gate config {key} must be a JSON object")
+    if config.get("records") is not None \
+            and not isinstance(config["records"], list):
+        raise ValueError(
+            "quantization gate config records must be a JSON list")
+    return {key: config.get(key) for key in (
+        "candidate", "baseline", "records", "evaluated_at",
+        "thresholds")}
+
+
+def _cmd_quantization_gate(args: argparse.Namespace) -> int:
+    report = evaluate_quantization_promotion(
+        **_load_quantization_gate_config(args.file))
+    if args.json:
+        _print_json(report)
+    else:
+        print(format_quantization_gate(report))
+    # Exit codes let CI tell the three verdicts apart: 0 promote,
+    # 2 hold, 3 reject.
+    return {"promote": 0, "hold": 2, "reject": 3}[report["verdict"]]
+
+
 def _load_shadow_config(path: str) -> dict:
     config = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(config, dict):
@@ -937,8 +993,9 @@ def build_parser() -> argparse.ArgumentParser:
             "checkpoint promotion gate, a prompt and config "
             "promotion gate, an SLO burn gate, an embedding and "
             "index promotion gate, a rollback readiness gate, a "
-            "flag readiness gate, a tokenizer pinning gate, and "
-            "deployment templates."
+            "flag readiness gate, a tokenizer pinning gate, a "
+            "quantization promotion gate, and deployment "
+            "templates."
         ),
     )
     parser.add_argument("--version", action="version", version=__version__)
@@ -1175,6 +1232,21 @@ def build_parser() -> argparse.ArgumentParser:
     )
     tokenizer_gate.add_argument("--json", action="store_true")
     tokenizer_gate.set_defaults(func=_cmd_tokenizer_gate)
+
+    quantization_gate = sub.add_parser(
+        "quantization-gate",
+        help="promote, hold, or reject a quantized artifact "
+        "against its full precision baseline from candidate and "
+        "baseline identity and paired records in a JSON config "
+        "(exit code 0 = promote, 2 = hold, 3 = reject)",
+    )
+    quantization_gate.add_argument(
+        "file",
+        help="JSON object with candidate, baseline, records, "
+        "evaluated_at, and optional thresholds",
+    )
+    quantization_gate.add_argument("--json", action="store_true")
+    quantization_gate.set_defaults(func=_cmd_quantization_gate)
 
     evidence = sub.add_parser(
         "evidence",

@@ -26,8 +26,12 @@ reader evaluating it dynamically or with a short cache and a safe
 fallback, a tokenizer and chat template pinning gate that decides
 whether every declared serving surface is pinned to the same
 tokenizer and template as the model being served, on golden
-probes pinned to the exact model version and environment, and
-the paper trail from discovery to handoff.
+probes pinned to the exact model version and environment, a
+quantization promotion gate that decides whether a compressed
+artifact may replace its full precision baseline, on size
+arithmetic, calibration provenance, and paired quality and
+latency evidence pinned to both versions, and the paper trail
+from discovery to handoff.
 
 ## What is inside
 
@@ -49,6 +53,7 @@ the paper trail from discovery to handoff.
 | `rollback_gate` | Rollback readiness gate: candidate, incumbent, and target identity agreement with digests, target artifact availability, state change reversibility (reversible, compensating, irreversible) with verified compensations, and a rehearsal ledger pinned to the exact candidate and target versions judged on a Wilson interval for the success rate, the slowest successful restore against a budget, rehearsal recency, named smoke checks, and data loss, verdict ready, hold, or not ready |
 | `flag_gate` | Feature flag and kill switch readiness gate: flag identity with owner, expiry, and a safe default state, surface agreement on flag name, environment, and configuration digest with dynamic or short-cache evaluation and a safe fallback state, and a drill ledger pinned to the exact flag and environment judged on a Wilson interval for the success rate, the slowest successful flip against a propagation budget, drill recency, the observed safe state, and verified surface coverage, verdict ready, hold, or not ready |
 | `tokenizer_gate` | Tokenizer and chat template pinning gate: model identity with a pinned tokenizer revision, tokenizer and chat template digests, vocabulary size, special token ids inside the vocabulary, and stop tokens including the end of sequence id, surface agreement on the whole pairing with a context ceiling and an optional context floor, and a golden probe ledger pinned to the exact model version and environment judged on a Wilson interval for the success rate, the expected and observed golden token digests, observed end of sequence id and vocabulary, probe recency, and verified surface coverage, verdict ready, hold, or not ready |
+| `quantization_gate` | Quantization promotion gate: candidate and baseline agreement on base model, tokenizer, parameter count, and environment, declared size checked against parameter count times bits over eight, compression and peak memory ratios with device headroom, calibration named by digest and disjoint from the eval set, and paired records pinned to both versions judged by interval on quality overall and per slice, latency ratio and p95, output token ratio, and error rate delta, verdict promote, hold, or reject |
 | `canary` | Canary rollout decision: baseline vs canary trace and RAG signals against guardrail deltas (error rate, p95 latency, cost, faithfulness, recall), verdict promote, hold, or rollback, failing closed to hold on missing or undersized evidence |
 | `templates` | Eight Markdown templates from customer discovery to success review |
 | `synthetic` | Deterministic synthetic data for the demo and tests, labelled synthetic everywhere it appears |
@@ -165,6 +170,12 @@ fde-toolkit flag-gate examples/synthetic-flag-gate-config.json
 # pinned golden probe ledger in a JSON config
 # (exit code 0 = ready, 2 = hold, 3 = not ready)
 fde-toolkit tokenizer-gate examples/synthetic-tokenizer-gate-config.json
+
+# Quantization promotion gate: promote, hold, or reject a
+# compressed artifact against its full precision baseline from
+# candidate and baseline identity and paired records in a JSON
+# config (exit code 0 = promote, 2 = hold, 3 = reject)
+fde-toolkit quantization-gate examples/synthetic-quantization-gate-config.json
 
 # Templates: list them, or render one into a project folder
 fde-toolkit templates list
@@ -461,6 +472,45 @@ tokenizer_pinning = evaluate_tokenizer_pinning(
 )
 print(tokenizer_pinning["verdict"], tokenizer_pinning["reasons"])
 
+from fde_toolkit import evaluate_quantization_promotion
+
+quantization = evaluate_quantization_promotion(
+    candidate={"name": "support-model", "version": "2.0.0-int4",
+               "environment": "production",
+               "base_model_name": "support-model",
+               "base_model_version": "2.0.0",
+               "base_model_digest": base_model_digest,
+               "tokenizer_digest": tokenizer_files_digest,
+               "artifact_digest": candidate_artifact_digest,
+               "method": "gptq", "bits": 4, "group_size": 128,
+               "parameter_count": 8_000_000_000,
+               "weight_bytes": 4_600_000_000,
+               "peak_memory_bytes": 6_500_000_000,
+               "device_memory_bytes": 24_000_000_000,
+               "calibration_dataset_digest": calibration_digest,
+               "calibration_sample_count": 512,
+               "eval_dataset_digest": eval_digest,
+               "measured_at": "2026-12-27T09:00:00Z",
+               "rollback_artifact_digest": baseline_artifact_digest},
+    baseline={"name": "support-model", "version": "2.0.0",
+              "environment": "production",
+              "base_model_name": "support-model",
+              "base_model_version": "2.0.0",
+              "base_model_digest": base_model_digest,
+              "tokenizer_digest": tokenizer_files_digest,
+              "artifact_digest": baseline_artifact_digest,
+              "precision": "fp16", "bits": 16,
+              "parameter_count": 8_000_000_000,
+              "weight_bytes": 16_000_000_000,
+              "peak_memory_bytes": 19_000_000_000},
+    # Only records pinned to both versions in production count.
+    records=paired_records,  # same cases on both artifacts
+    evaluated_at="2026-12-29T09:00:00Z",
+    thresholds={"required_slices": ["general", "code", "math"],
+                "max_p95_latency_ms": 1500},
+)
+print(quantization["verdict"], quantization["reasons"])
+
 from fde_toolkit import evaluate_canary
 
 decision = evaluate_canary(
@@ -745,6 +795,33 @@ print(decision["verdict"], decision["reasons"])
   decision rule on seeded synthetic scenarios, including the
   undeclared surface family that reads ready as a documented
   limit.
+- The quantization promotion gate decides whether a compressed
+  artifact may replace its full precision baseline, where the
+  inference budget gate only prices a candidate against absolute
+  budgets. Compression fails in quiet ways: the artifact comes
+  from a different base model or tokenizer than the baseline, so
+  the comparison measures a model swap; the declared size does
+  not match the stated bit width and parameter count, so the
+  saving is a label; calibration ran on the eval set, so the
+  quality number is memorized; quality holds on average while
+  one slice collapses; or output gets longer and eats the
+  latency win. The gate checks identity agreement, size
+  arithmetic against parameter count times bits over eight,
+  compression and peak memory ratios with device headroom, and
+  calibration named by digest, sized, and disjoint from the
+  eval cases. Paired records count only when pinned to both
+  versions in the candidate environment, and quality, latency,
+  output length, and error rate are judged by interval, quality
+  per slice as well as overall. Missing, stale, duplicated, or
+  unpinned evidence holds; a measured violation rejects even
+  when other evidence is missing. The gate cannot prove the
+  records ran on the hardware the memory numbers describe, that
+  the slices cover production traffic, or that the scores mean
+  anything beyond the scale they were supplied on.
+  `eval/run_quantization_gate_eval.py` measures the decision
+  rule on seeded synthetic scenarios, including the undeclared
+  slice family that promotes as a documented limit. No model
+  was quantized and no GPU was measured for that eval.
 - Templates leave unfilled `{{placeholders}}` visible. A half-filled
   deployment doc should look half-filled.
 - Evidence bundles make a gate decision auditable after the fact. A
@@ -953,6 +1030,27 @@ pairing fields), `probes` (a list of records with `probe_id`,
 the probe age is judged at, and an optional `thresholds` object
 overriding any `TokenizerGateThresholds` field. Any section may
 be omitted, but omitted evidence holds the verdict: that is the
+fail-closed rule working as intended.
+
+Quantization gate config file: a JSON object with `candidate`
+identity (`name`, `version`, `environment`, `base_model_name`,
+`base_model_version`, `base_model_digest`, `tokenizer_digest`,
+`artifact_digest` as 64 character SHA-256 hex digests, `method`,
+`bits`, `group_size`, `scheme`, `parameter_count`,
+`weight_bytes`, `peak_memory_bytes`, `device_memory_bytes`,
+`calibration_dataset_digest`, `calibration_sample_count`,
+`calibration_record_ids`, `eval_dataset_digest`, `measured_at`,
+`rollback_artifact_digest`), `baseline` identity (the same base
+fields plus `precision`, `bits`, `weight_bytes`,
+`peak_memory_bytes`), `records` (paired rows with `case_id`,
+`slice`, `candidate_version`, `baseline_version`, `environment`,
+both artifact digests, `baseline_score` and `candidate_score`
+on a zero to one scale, both latencies in milliseconds, both
+output token counts, and both success flags), `evaluated_at`
+as an ISO 8601 timestamp the measurement age is judged at, and
+an optional `thresholds` object overriding any
+`QuantizationGateThresholds` field. Any section may be
+omitted, but omitted evidence holds the verdict: that is the
 fail-closed rule working as intended.
 
 Canary config file: a JSON object with `baseline` and `canary`

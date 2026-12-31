@@ -1,5 +1,108 @@
 # Changelog
 
+## 0.15.0 - 2026-12-31
+
+Quantization promotion gate. The inference budget gate prices a
+candidate against absolute budgets, but nothing decided whether
+a compressed artifact may replace the full precision baseline it
+was derived from. The artifact may come from a different base
+model or tokenizer, so the comparison measures a model swap.
+The declared size may not match the stated bit width and
+parameter count, so the saving is a label. Calibration may have
+run on the eval set itself, so the quality number is memorized,
+or on too few samples to set scales. Quality may hold on
+average while one slice collapses, output may get longer and
+eat the latency win, and peak memory may fill the device once
+activations and cache are counted. None of these raise an
+error at load time; the model just serves worse.
+
+- New `fde_toolkit.quantization_gate` module.
+  `evaluate_quantization_promotion` takes candidate identity,
+  baseline identity, paired records of the same cases on both
+  artifacts, and a stated evaluation time, and returns promote,
+  hold, or reject. Candidate and baseline must agree on base
+  model name, version, and digest, tokenizer digest, parameter
+  count, and environment, with different artifact digests; a
+  disagreement rejects, because a comparison across different
+  weights says nothing about quantization. Candidate bits must
+  sit below baseline bits, a named method must match the bit
+  width its name carries, and a sub-8-bit candidate must state
+  its group size.
+- Size is checked as arithmetic, not as a label. Declared
+  candidate weight bytes must sit within a band (0.75 to 1.4
+  by default) around parameter count times bits over eight;
+  below the floor the artifact cannot hold the stated weights,
+  above the ceiling overhead has eaten the compression. The
+  realized compression ratio must clear a floor (1.5 by
+  default), peak memory on both sides must exceed the weight
+  bytes it claims to hold, the peak memory ratio must clear a
+  ceiling (0.8 by default), and when device memory is declared
+  the candidate peak must fit inside a headroom fraction (0.9
+  by default) instead of planning to fill the device exactly.
+- Calibration must be named and clean. Methods that set scales
+  from data need a calibration dataset digest and a sample
+  count at or above a floor (128 by default); too few holds.
+  A calibration digest equal to the eval dataset digest, or
+  calibration record ids overlapping the paired eval cases,
+  rejects: the quality evidence set the scales it is judged
+  by. Dynamic int8 is exempt, since it computes scales at
+  runtime. The recorded rollback artifact must be the baseline
+  artifact; a missing rollback record holds and a different
+  one rejects.
+- Only paired records pinned to the candidate and baseline
+  versions in the candidate environment count, with artifact
+  digests checked when present; a digest disagreement rejects,
+  and records of another version or environment are reported
+  and ignored. Quality is judged by a confidence interval on
+  the paired score difference against a non-inferiority margin
+  (0.01 by default), overall and per slice (0.02 by default);
+  a slice thinner than the slice minimum holds rather than
+  passing unjudged, and required slices can be named. The
+  latency ratio interval must sit at or below a ceiling (1.05
+  by default) with an optional absolute p95 budget, the output
+  token ratio interval must sit inside a band (0.9 to 1.1 by
+  default), and the error rate delta interval must sit at or
+  below its margin. The measurement must sit inside a maximum
+  age (30 days by default); stale or future dated evidence
+  holds. A measured reject still reports when other evidence
+  is missing, with every hold named next to it. The gate
+  cannot prove the records ran on the hardware the memory
+  numbers describe, that the slices cover production traffic,
+  or that the scores mean anything beyond their supplied zero
+  to one scale; the module docs say so.
+- CLI: `fde-toolkit quantization-gate <config.json>` reading
+  candidate, baseline, records, evaluated_at, and optional
+  thresholds; exit code 0 means promote, 2 means hold, 3 means
+  reject. The demo now includes the gate over synthetic paired
+  records, where it reads promote (60 pinned records,
+  compression ratio 3.4783, declared to theoretical size 1.15,
+  peak memory ratio 0.3421, quality delta mean -0.00205,
+  latency ratio mean 0.72, candidate p95 latency 936.0 ms,
+  output token ratio mean 1.000033, error rate delta 0.0).
+  Synthetic config example under `examples/`.
+- New seeded eval, `eval/run_quantization_gate_eval.py`: 30
+  families, 40 synthetic scenarios each, seed 42. A clean int4
+  candidate promotes 40/40. A base digest, tokenizer, or
+  parameter mismatch, a method and bit width disagreement, a
+  declared size too small or carrying too much overhead, a
+  peak memory ratio or device memory fraction past its bound,
+  calibration digest or record leakage, a quality or slice
+  collapse, a latency, output length, or error rate
+  regression, a rollback artifact that is not the baseline, a
+  record digest mismatch, and calibration leakage next to a
+  missing group size reject 40/40 each. A missing group size,
+  thin or unnamed calibration, a quality interval straddling
+  the margin, thin or unpinned records, duplicate case ids, a
+  missing required slice, a stale measurement, and a missing
+  rollback record hold 40/40 each. An undeclared slice
+  promotes 40/40, pinning the documented limit. Synthetic
+  templates only; counts describe the decision rule, not real
+  quantization. No model was quantized and no GPU was measured
+  for this eval, and no family here can measure whether the
+  scores mean anything or the memory numbers came from the
+  target hardware.
+- Test suite grows from 648 to 703 tests.
+
 ## 0.14.0 - 2026-12-31
 
 Tokenizer and chat template pinning gate. The checkpoint gate
