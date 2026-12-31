@@ -809,4 +809,24 @@ Requires Python 3.10 or newer. No runtime dependencies.
 
 ## License
 
-MIT. See `LICENSE`. Citation metadata is in `CITATION.cff`.
+## Citation
+
+If this software helps your work, please cite it:
+
+```bibtex
+@software{fdetoolkit2026,
+  author = {Kumbar, Prateek Kumar},
+  title = {fde-toolkit: a forward deployed engineer toolkit for GenAI},
+  version = {0.11.0},
+  year = {2026},
+  url = {https://github.com/prateekkumbar4546/fde-toolkit}
+}
+```
+
+Author record: [ORCID 0009-0004-3194-6672](https://orcid.org/0009-0004-3194-6672).
+Citation metadata is also in `CITATION.cff`, which GitHub renders as a
+cite-this-repository panel.
+
+## License
+
+MIT. See `LICENSE`.

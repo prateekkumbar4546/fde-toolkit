@@ -8,6 +8,8 @@ authors:
     orcid: "https://orcid.org/0009-0004-3194-6672"
   - name: "fde-toolkit contributors"
 version: 0.11.0
+repository-code: "https://github.com/prateekkumbar4546/fde-toolkit"
+url: "https://github.com/prateekkumbar4546/fde-toolkit"
 date-released: 2026-12-30
 license: MIT
 keywords:
