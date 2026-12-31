@@ -1,5 +1,110 @@
 # Changelog
 
+## 0.14.0 - 2026-12-31
+
+Tokenizer and chat template pinning gate. The checkpoint gate
+checks that a fine-tuned checkpoint kept its baseline tokenizer,
+but nothing checked the serving stack around the weights. One
+surface loads the tokenizer from a floating revision, so the
+vocabulary under a pinned model version changes when the upstream
+repo moves. Another renders prompts with a chat template from a
+different release, so the model sees role markers it was never
+trained with. A generation config names stop tokens that never
+include the token the model emits to finish, or a surface
+advertises a longer context than the model supports and long
+requests truncate instead of failing. None of these raise an
+error in most serving stacks; the output just gets worse.
+
+- New `fde_toolkit.tokenizer_gate` module.
+  `evaluate_tokenizer_pinning` takes model identity, the surfaces
+  that serve it, a golden probe ledger of actually tokenizing
+  golden prompts on those surfaces, and a stated evaluation time,
+  and returns ready, hold, or not ready. The model must name a
+  version and environment, a tokenizer name, version, and pinned
+  revision, SHA-256 digests of the tokenizer files and the chat
+  template, a vocabulary size, and an end of sequence token id
+  inside the vocabulary. A floating revision such as main or
+  latest is not ready, because the pairing can change without a
+  deploy. The declared stop token ids must include the end of
+  sequence id; a stop set without it is not ready, because
+  generation would run past the token the model emits to finish.
+- Every declared surface must agree with the model identity on
+  model name and version, environment, tokenizer name, version,
+  and revision, both digests, vocabulary size, declared special
+  token ids, and the stop token set. A disagreement is not
+  ready, because surfaces that tokenize the same prompt
+  differently are different models as far as the weights are
+  concerned. A surface advertising a context past the model
+  maximum is not ready; an optional required context floor
+  rejects a surface below it and holds one that declares no
+  context. Required surfaces can be named, duplicate surface
+  names hold, and omitting or emptying the surface list holds.
+- Only probes pinned to the exact model name, version, and
+  environment count, with both digests checked when present; a
+  probe whose digests disagree with the identity is not ready,
+  because it exercised a different pairing than the one being
+  judged. Probes of another model, version, or environment are
+  reported and ignored, so a staging probe cannot vouch for
+  production. The success rate over pinned probes is judged by a
+  Wilson interval against a floor (0.5 by default): the whole
+  interval at or above the floor passes, entirely below it is
+  not ready, and straddling it holds, so three clean probes hold
+  under the defaults instead of reading as proof. The latest
+  pinned probe must have succeeded; a latest failure or partial
+  probe is not ready even when older probes passed. Duplicate
+  probe ids hold.
+- Golden output is checked, not just probe outcomes. A pinned
+  probe recording both the expected and the observed digest of
+  the golden token ids must show them equal; a mismatch is not
+  ready even when the probe reports success. The latest
+  successful probe must record that digest pair, the observed end
+  of sequence id, and the observed vocabulary size, and the
+  observed values must match the identity; it must also name the
+  surfaces it verified, covering every declared surface. A
+  successful probe that lists failed surfaces is not ready. The
+  latest pinned probe must sit inside a maximum age (30 days by
+  default) at the stated evaluation time; a stale probe holds
+  until the pairing is probed again, and a future dated probe
+  holds because the clocks disagree. An optional required
+  environment must match the model and the latest probe. A
+  measured not ready still reports when other evidence is
+  missing, and the reasons list names every hold next to it. The
+  gate cannot prove the probes ran where the records claim, that
+  the surface list names every place the model is served, or
+  that the pinned pairing is the right one for the weights; a
+  pairing can be consistently wrong, and the module docs say so.
+- CLI: `fde-toolkit tokenizer-gate <config.json>` reading model,
+  surfaces, probes, evaluated_at, and optional thresholds; exit
+  code 0 means ready, 2 means hold, 3 means not ready. The demo
+  now includes the gate over a synthetic probe ledger, where it
+  reads ready (six pinned probes, success interval 0.610 to
+  1.000, observed golden digest, end of sequence id, and
+  vocabulary matching the identity on all three surfaces).
+  Synthetic config example under `examples/`.
+- New seeded eval, `eval/run_tokenizer_gate_eval.py`: 36
+  families, 40 synthetic scenarios each, seed 42. A clean pinned
+  pairing reads ready 40/40. A floating model or surface
+  revision, a surface revision, tokenizer digest, template
+  digest, model version, environment, vocabulary, end of
+  sequence, or stop token disagreement, stop tokens without the
+  end of sequence id, an end of sequence id outside the
+  vocabulary, a context past the model maximum or below the
+  floor, a probe digest mismatch, a latest failed or partial
+  probe, repeated failures, a golden token digest mismatch, an
+  observed end of sequence or vocabulary mismatch, a success
+  with failed surfaces, and a floating revision next to a missing
+  digest read not ready 40/40 each. A missing or malformed
+  digest, omitted or duplicated surfaces, an unpinned ledger,
+  three clean probes on a straddling interval, a missing golden
+  digest, an unverified surface, a stale or future dated latest
+  probe, and duplicate probe ids hold 40/40 each. An undeclared
+  surface reads ready 40/40, pinning the documented limit.
+  Synthetic templates only; counts describe the decision rule,
+  not real tokenizers, and no family here can measure a pairing
+  that is consistently wrong, since every template starts from
+  the same synthetic pairing.
+- Test suite grows from 584 to 648 tests.
+
 ## 0.13.0 - 2026-12-31
 
 Feature flag and kill switch readiness gate. The rollback gate

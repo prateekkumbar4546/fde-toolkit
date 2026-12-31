@@ -23,7 +23,11 @@ and target versions, a feature flag and kill switch readiness gate
 that decides whether the flag can actually be pulled, on drills
 pinned to the exact flag and environment and on every declared
 reader evaluating it dynamically or with a short cache and a safe
-fallback, and the paper trail from discovery to handoff.
+fallback, a tokenizer and chat template pinning gate that decides
+whether every declared serving surface is pinned to the same
+tokenizer and template as the model being served, on golden
+probes pinned to the exact model version and environment, and
+the paper trail from discovery to handoff.
 
 ## What is inside
 
@@ -44,6 +48,7 @@ fallback, and the paper trail from discovery to handoff.
 | `embedding_gate` | Embedding and index promotion gate: writer and reader agreement with the candidate identity (index version, embedding model, dimension, normalization, distance metric), backfill coverage and stale fraction floors, probe vectors read back from the index checked against the declared dimension and unit normalization claim, and recall evidence pinned to the index versions judged per suite and slice against a regression tolerance, verdict promote, hold, or reject |
 | `rollback_gate` | Rollback readiness gate: candidate, incumbent, and target identity agreement with digests, target artifact availability, state change reversibility (reversible, compensating, irreversible) with verified compensations, and a rehearsal ledger pinned to the exact candidate and target versions judged on a Wilson interval for the success rate, the slowest successful restore against a budget, rehearsal recency, named smoke checks, and data loss, verdict ready, hold, or not ready |
 | `flag_gate` | Feature flag and kill switch readiness gate: flag identity with owner, expiry, and a safe default state, surface agreement on flag name, environment, and configuration digest with dynamic or short-cache evaluation and a safe fallback state, and a drill ledger pinned to the exact flag and environment judged on a Wilson interval for the success rate, the slowest successful flip against a propagation budget, drill recency, the observed safe state, and verified surface coverage, verdict ready, hold, or not ready |
+| `tokenizer_gate` | Tokenizer and chat template pinning gate: model identity with a pinned tokenizer revision, tokenizer and chat template digests, vocabulary size, special token ids inside the vocabulary, and stop tokens including the end of sequence id, surface agreement on the whole pairing with a context ceiling and an optional context floor, and a golden probe ledger pinned to the exact model version and environment judged on a Wilson interval for the success rate, the expected and observed golden token digests, observed end of sequence id and vocabulary, probe recency, and verified surface coverage, verdict ready, hold, or not ready |
 | `canary` | Canary rollout decision: baseline vs canary trace and RAG signals against guardrail deltas (error rate, p95 latency, cost, faithfulness, recall), verdict promote, hold, or rollback, failing closed to hold on missing or undersized evidence |
 | `templates` | Eight Markdown templates from customer discovery to success review |
 | `synthetic` | Deterministic synthetic data for the demo and tests, labelled synthetic everywhere it appears |
@@ -154,6 +159,12 @@ fde-toolkit rollback-gate examples/synthetic-rollback-gate-config.json
 # in a JSON config
 # (exit code 0 = ready, 2 = hold, 3 = not ready)
 fde-toolkit flag-gate examples/synthetic-flag-gate-config.json
+
+# Tokenizer pinning gate: ready, hold, or not ready for a served
+# model pairing from model identity, declared surfaces, and a
+# pinned golden probe ledger in a JSON config
+# (exit code 0 = ready, 2 = hold, 3 = not ready)
+fde-toolkit tokenizer-gate examples/synthetic-tokenizer-gate-config.json
 
 # Templates: list them, or render one into a project folder
 fde-toolkit templates list
@@ -417,6 +428,39 @@ flag_readiness = evaluate_flag_readiness(
 )
 print(flag_readiness["verdict"], flag_readiness["reasons"])
 
+from fde_toolkit import evaluate_tokenizer_pinning
+
+pairing = {
+    "tokenizer_name": "support-tokenizer",
+    "tokenizer_version": "2.1.0",
+    "tokenizer_revision": "9f31c2a",  # pinned, never a branch name
+    "tokenizer_digest": tokenizer_files_digest,  # 64 hex SHA-256
+    "chat_template_digest": chat_template_digest,
+    "vocab_size": 128256,
+    "bos_token_id": 128000, "eos_token_id": 128001,
+    "pad_token_id": 128004,
+    "stop_token_ids": [128001, 128009],
+    "max_context_tokens": 131072,
+}
+tokenizer_pinning = evaluate_tokenizer_pinning(
+    model={"name": "support-model", "version": "2.0.0",
+           "environment": "production", **pairing},
+    surfaces=[
+        {"name": "support-api", "model_name": "support-model",
+         "model_version": "2.0.0", "environment": "production",
+         **pairing},
+        {"name": "support-worker", "model_name": "support-model",
+         "model_version": "2.0.0", "environment": "production",
+         **pairing},
+    ],
+    # Only probes pinned to this model version in production count.
+    probes=probe_ledger,  # records from tokenizing golden prompts
+    evaluated_at="2026-12-29T09:00:00Z",
+    thresholds={"required_surfaces": ["support-api"],
+                "required_context_tokens": 32768},
+)
+print(tokenizer_pinning["verdict"], tokenizer_pinning["reasons"])
+
 from fde_toolkit import evaluate_canary
 
 decision = evaluate_canary(
@@ -674,6 +718,33 @@ print(decision["verdict"], decision["reasons"])
   `eval/run_flag_gate_eval.py` measures the decision rule on
   seeded synthetic scenarios, including the undeclared surface
   family that reads ready as a documented limit.
+- The tokenizer pinning gate decides whether the serving stack
+  around the weights agrees with the weights, where the checkpoint
+  gate only checks that a fine-tuned checkpoint kept its baseline
+  tokenizer. A pairing fails in quiet ways: a surface loads the
+  tokenizer from a floating revision, renders prompts with a chat
+  template from another release, stops generation on a token the
+  model never emits to finish, or advertises a context past the
+  model maximum so long requests truncate instead of failing. The
+  gate checks model identity with a pinned revision, both digests,
+  vocabulary and special token agreement, and stop tokens
+  including the end of sequence id, then surface agreement on the
+  whole pairing. Probes count only when pinned to the exact model
+  version and environment, the success rate is judged by a Wilson
+  interval against a floor (so three clean probes hold instead of
+  reading as proof), and the latest successful probe must match
+  the expected golden token digest, the observed end of sequence
+  id and vocabulary, and verify every declared surface. Missing,
+  stale, duplicated, or unpinned evidence holds; a measured
+  violation is not ready even when other evidence is missing. The
+  gate cannot prove the probes ran where the records claim, that
+  the surface list names every place the model is served, or that
+  the pinned pairing is the right one for the weights; a pairing
+  can be consistently wrong, and an undeclared surface is
+  invisible to it. `eval/run_tokenizer_gate_eval.py` measures the
+  decision rule on seeded synthetic scenarios, including the
+  undeclared surface family that reads ready as a documented
+  limit.
 - Templates leave unfilled `{{placeholders}}` visible. A half-filled
   deployment doc should look half-filled.
 - Evidence bundles make a gate decision auditable after the fact. A
@@ -866,6 +937,24 @@ drill age and flag expiry are judged at, and an optional
 section may be omitted, but omitted evidence holds the verdict:
 that is the fail-closed rule working as intended.
 
+Tokenizer gate config file: a JSON object with `model` identity
+(`name`, `version`, `environment`, `tokenizer_name`,
+`tokenizer_version`, `tokenizer_revision`, `tokenizer_digest` and
+`chat_template_digest` as 64 character SHA-256 hex digests,
+`vocab_size`, `bos_token_id`, `eos_token_id`, `pad_token_id`,
+`stop_token_ids`, `max_context_tokens`), `surfaces` (a list of
+records with `name`, `model_name`, `model_version`, and the same
+pairing fields), `probes` (a list of records with `probe_id`,
+`model_name`, `model_version`, `environment`, both digests,
+`completed_at`, `outcome` as `success`, `failure`, or `partial`,
+`verified_surfaces`, `failed_surfaces`, `observed_eos_token_id`,
+`observed_vocab_size`, `expected_token_digest`, and
+`observed_token_digest`), `evaluated_at` as an ISO 8601 timestamp
+the probe age is judged at, and an optional `thresholds` object
+overriding any `TokenizerGateThresholds` field. Any section may
+be omitted, but omitted evidence holds the verdict: that is the
+fail-closed rule working as intended.
+
 Canary config file: a JSON object with `baseline` and `canary`
 sections, each holding `traces` (a `summarize_traces` result) and
 `rag` (an `evaluate_rag_dataset` result), plus an optional
@@ -974,6 +1063,18 @@ Requires Python 3.10 or newer. No runtime dependencies.
   production, and set the success floor, propagation budget, and
   drill age limit before looking at the ledger, and do not keep
   drilling until the interval passes and then stop.
+- Tokenizer gate evidence is a ledger the caller supplies. The
+  gate cannot prove a probe ran where or when the record claims,
+  that the surface list names every place the model is served, or
+  that the golden prompts cover the inputs production sends; an
+  undeclared surface reads as no surface at all, and a pairing
+  every surface agrees on can still be the wrong pairing for the
+  weights. Read surface declarations from the running
+  configuration, compute both digests over the files that will
+  actually load, probe in an environment that resembles
+  production, and set the success floor and probe age limit before
+  looking at the ledger, and do not keep probing until the
+  interval passes and then stop.
 - The readiness checklist is a starting point. Add the items your
   regulated customers require, and keep the required flags honest.
 - An unsigned evidence bundle proves a record was not casually
@@ -990,7 +1091,7 @@ If this software helps your work, please cite it:
 @software{fdetoolkit2026,
   author = {Kumbar, Prateek Kumar},
   title = {fde-toolkit: a forward deployed engineer toolkit for GenAI},
-  version = {0.13.0},
+  version = {0.14.0},
   year = {2026},
   url = {https://github.com/prateekkumbar4546/fde-toolkit}
 }

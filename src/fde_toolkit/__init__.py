@@ -59,6 +59,14 @@ Standard library only. Four working parts:
   environment judged on success interval, slowest propagation
   against a budget, recency, observed safe state, and verified
   surface coverage.
+- ``tokenizer_gate``: tokenizer and chat template pinning gate
+  (ready, hold, or not ready) for a served model: model identity
+  with a pinned tokenizer revision, both digests, vocabulary and
+  special token agreement, and stop tokens including the end of
+  sequence id, surface agreement on the whole pairing, and golden
+  probes pinned to the exact model version and environment judged
+  on success interval, golden token digest, observed identity,
+  recency, and verified surface coverage.
 - ``templates``: customer discovery to deployment Markdown templates.
 """
 
@@ -109,6 +117,11 @@ from .flag_gate import (
     evaluate_flag_readiness,
     format_flag_readiness,
 )
+from .tokenizer_gate import (
+    TokenizerGateThresholds,
+    evaluate_tokenizer_pinning,
+    format_tokenizer_pinning,
+)
 from .gate import GateThresholds, evaluate_gate, format_gate
 from .prompt_registry import EvalRun, PromptRegistry, PromptVersion, compare_evals
 from .rag_eval import (
@@ -124,7 +137,7 @@ from .readiness import DEFAULT_CHECKLIST, score_readiness
 from .otel import load_traces_otlp, traces_from_otlp
 from .traces import Trace, load_traces_jsonl, summarize_traces
 
-__version__ = "0.13.0"
+__version__ = "0.14.0"
 
 __all__ = [
     "CanaryThresholds",
@@ -134,6 +147,7 @@ __all__ = [
     "SloBurnThresholds",
     "EmbeddingGateThresholds",
     "FlagGateThresholds",
+    "TokenizerGateThresholds",
     "DEFAULT_CHECKLIST",
     "EvalRun",
     "GateThresholds",
@@ -158,6 +172,7 @@ __all__ = [
     "evaluate_inference_budget",
     "evaluate_prompt_promotion",
     "evaluate_rollback_readiness",
+    "evaluate_tokenizer_pinning",
     "evaluate_rag_dataset",
     "evaluate_retrieval",
     "format_canary",
@@ -172,6 +187,7 @@ __all__ = [
     "format_prompt_gate_bundle",
     "format_prompt_gate_verification",
     "format_rollback_readiness",
+    "format_tokenizer_pinning",
     "load_traces_jsonl",
     "load_traces_otlp",
     "mean_reciprocal_rank",

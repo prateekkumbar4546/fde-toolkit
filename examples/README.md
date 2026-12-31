@@ -18,4 +18,5 @@ fde-toolkit slo-burn examples/synthetic-slo-burn-config.json
 fde-toolkit embedding-gate examples/synthetic-embedding-gate-config.json
 fde-toolkit rollback-gate examples/synthetic-rollback-gate-config.json
 fde-toolkit flag-gate examples/synthetic-flag-gate-config.json
+fde-toolkit tokenizer-gate examples/synthetic-tokenizer-gate-config.json
 ```

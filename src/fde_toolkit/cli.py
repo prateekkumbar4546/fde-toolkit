@@ -8,7 +8,8 @@ JSON file, a shadow comparison config JSON file, an inference
 budget config JSON file, a checkpoint promotion config JSON file,
 a prompt promotion config JSON file, an SLO burn config JSON file,
 an embedding promotion config JSON file, a rollback readiness
-config JSON file, a flag readiness config JSON file, and the
+config JSON file, a flag readiness config JSON file, a tokenizer
+pinning config JSON file, and the
 Markdown templates.
 """
 
@@ -55,6 +56,10 @@ from .rollback_gate import (
     format_rollback_readiness,
 )
 from .flag_gate import evaluate_flag_readiness, format_flag_readiness
+from .tokenizer_gate import (
+    evaluate_tokenizer_pinning,
+    format_tokenizer_pinning,
+)
 from .gate import evaluate_gate, format_gate
 from .prompt_registry import PromptRegistry
 from .rag_eval import RagCase, evaluate_rag_dataset
@@ -75,6 +80,7 @@ from .synthetic import (
     synthetic_embedding_gate_inputs,
     synthetic_flag_gate_inputs,
     synthetic_rollback_gate_inputs,
+    synthetic_tokenizer_gate_inputs,
     synthetic_registry,
     synthetic_traces,
 )
@@ -129,6 +135,8 @@ def run_demo(as_json: bool = False) -> dict:
         **synthetic_rollback_gate_inputs())
     flag_gate = evaluate_flag_readiness(
         **synthetic_flag_gate_inputs())
+    tokenizer_gate = evaluate_tokenizer_pinning(
+        **synthetic_tokenizer_gate_inputs())
     report = {
         "data_label": SYNTHETIC_LABEL,
         "rag_eval": {
@@ -159,6 +167,7 @@ def run_demo(as_json: bool = False) -> dict:
         "embedding_gate": embedding_gate,
         "rollback_gate": rollback_gate,
         "flag_gate": flag_gate,
+        "tokenizer_gate": tokenizer_gate,
         "templates": [row["name"] for row in list_templates()],
     }
     if as_json:
@@ -274,6 +283,15 @@ def run_demo(as_json: bool = False) -> dict:
     print("the propagation budget with every surface verified, so")
     print("the verdict is ready. A startup-only surface, a long")
     print("cache, or a non-safe fallback would read not ready.")
+    print()
+    print("== Tokenizer pinning gate (synthetic probe ledger) ==")
+    print(format_tokenizer_pinning(tokenizer_gate))
+    print("Six pinned probes tokenize the golden prompts on every")
+    print("declared surface with the observed digest, end of")
+    print("sequence id, and vocabulary matching the identity, so")
+    print("the verdict is ready. A floating tokenizer revision, a")
+    print("template digest disagreement, or a golden digest")
+    print("mismatch would read not ready instead.")
     print()
     print("== Templates ==")
     for name in report["templates"]:
@@ -597,6 +615,43 @@ def _cmd_flag_gate(args: argparse.Namespace) -> int:
     return {"ready": 0, "hold": 2, "not_ready": 3}[report["verdict"]]
 
 
+def _load_tokenizer_gate_config(path: str) -> dict:
+    config = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(config, dict):
+        raise ValueError("tokenizer gate config must be a JSON object")
+    known = {"model", "surfaces", "probes", "evaluated_at",
+             "thresholds", "_label", "data_label"}
+    unknown = sorted(set(config) - known)
+    if unknown:
+        raise ValueError(
+            f"unknown tokenizer gate config keys: "
+            f"{', '.join(unknown)}")
+    for key in ("model", "thresholds"):
+        if config.get(key) is not None \
+                and not isinstance(config[key], dict):
+            raise ValueError(
+                f"tokenizer gate config {key} must be a JSON object")
+    for key in ("surfaces", "probes"):
+        if config.get(key) is not None \
+                and not isinstance(config[key], list):
+            raise ValueError(
+                f"tokenizer gate config {key} must be a JSON list")
+    return {key: config.get(key) for key in (
+        "model", "surfaces", "probes", "evaluated_at", "thresholds")}
+
+
+def _cmd_tokenizer_gate(args: argparse.Namespace) -> int:
+    report = evaluate_tokenizer_pinning(
+        **_load_tokenizer_gate_config(args.file))
+    if args.json:
+        _print_json(report)
+    else:
+        print(format_tokenizer_pinning(report))
+    # Exit codes let CI tell the three verdicts apart: 0 ready,
+    # 2 hold, 3 not ready.
+    return {"ready": 0, "hold": 2, "not_ready": 3}[report["verdict"]]
+
+
 def _load_shadow_config(path: str) -> dict:
     config = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(config, dict):
@@ -882,7 +937,8 @@ def build_parser() -> argparse.ArgumentParser:
             "checkpoint promotion gate, a prompt and config "
             "promotion gate, an SLO burn gate, an embedding and "
             "index promotion gate, a rollback readiness gate, a "
-            "flag readiness gate, and deployment templates."
+            "flag readiness gate, a tokenizer pinning gate, and "
+            "deployment templates."
         ),
     )
     parser.add_argument("--version", action="version", version=__version__)
@@ -1104,6 +1160,21 @@ def build_parser() -> argparse.ArgumentParser:
     )
     flag_gate.add_argument("--json", action="store_true")
     flag_gate.set_defaults(func=_cmd_flag_gate)
+
+    tokenizer_gate = sub.add_parser(
+        "tokenizer-gate",
+        help="ready, hold, or not ready for a served model "
+        "tokenizer and chat template pairing from model identity, "
+        "surfaces, and a pinned golden probe ledger in a JSON "
+        "config (exit code 0 = ready, 2 = hold, 3 = not ready)",
+    )
+    tokenizer_gate.add_argument(
+        "file",
+        help="JSON object with model, surfaces, probes, "
+        "evaluated_at, and optional thresholds",
+    )
+    tokenizer_gate.add_argument("--json", action="store_true")
+    tokenizer_gate.set_defaults(func=_cmd_tokenizer_gate)
 
     evidence = sub.add_parser(
         "evidence",

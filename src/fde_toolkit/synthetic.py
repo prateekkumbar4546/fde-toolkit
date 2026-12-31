@@ -718,3 +718,74 @@ def synthetic_flag_gate_inputs() -> dict:
             "required_environment": "production",
         },
     }
+
+
+def synthetic_tokenizer_gate_inputs() -> dict:
+    """Tokenizer pinning inputs, invented model, surfaces, probes.
+
+    Six pinned probes tokenize the golden prompts on every
+    declared surface and all succeed, the latest two days before
+    the evaluation time, with the observed golden token digest,
+    end of sequence id, and vocabulary size matching the model
+    identity. Every surface agrees on the tokenizer name,
+    version, pinned revision, both digests, vocabulary size,
+    special token ids, and stop token set, so the demo verdict
+    is ready. The digests are hashes of synthetic labels, not of
+    any real tokenizer or template files.
+    """
+    tokenizer_digest = _synthetic_digest("support-tokenizer-files")
+    template_digest = _synthetic_digest("support-chat-template")
+    golden_digest = _synthetic_digest("support-golden-token-ids")
+    surface_names = ["support-api", "support-worker", "batch-scorer"]
+    pairing = {
+        "tokenizer_name": "support-tokenizer",
+        "tokenizer_version": "2.1.0",
+        "tokenizer_revision": "9f31c2a",
+        "tokenizer_digest": tokenizer_digest,
+        "chat_template_digest": template_digest,
+        "vocab_size": 128256,
+        "bos_token_id": 128000,
+        "eos_token_id": 128001,
+        "pad_token_id": 128004,
+        "stop_token_ids": [128001, 128009],
+        "max_context_tokens": 131072,
+    }
+    probes = []
+    for index, day in enumerate((8, 11, 15, 19, 23, 27)):
+        probes.append({
+            "probe_id": f"syn-probe-{index + 1}",
+            "model_name": "support-model",
+            "model_version": "2.0.0",
+            "environment": "production",
+            "tokenizer_digest": tokenizer_digest,
+            "chat_template_digest": template_digest,
+            "completed_at": f"2026-12-{day:02d}T09:00:00Z",
+            "outcome": "success",
+            "verified_surfaces": list(surface_names),
+            "failed_surfaces": [],
+            "observed_eos_token_id": 128001,
+            "observed_vocab_size": 128256,
+            "expected_token_digest": golden_digest,
+            "observed_token_digest": golden_digest,
+        })
+    return {
+        "model": {
+            "name": "support-model",
+            "version": "2.0.0",
+            "environment": "production",
+            **pairing,
+        },
+        "surfaces": [
+            {"name": name, "model_name": "support-model",
+             "model_version": "2.0.0", "environment": "production",
+             **pairing}
+            for name in surface_names
+        ],
+        "probes": probes,
+        "evaluated_at": "2026-12-29T09:00:00Z",
+        "thresholds": {
+            "required_surfaces": ["support-api", "support-worker"],
+            "required_environment": "production",
+            "required_context_tokens": 32768,
+        },
+    }
