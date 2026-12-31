@@ -19,7 +19,11 @@ and index promotion gate that decides whether a new embedding
 model or index version may take over from the incumbent, a rollback
 readiness gate that decides whether the recorded rollback target can
 actually be restored, on rehearsals pinned to the exact candidate
-and target versions, and the paper trail from discovery to handoff.
+and target versions, a feature flag and kill switch readiness gate
+that decides whether the flag can actually be pulled, on drills
+pinned to the exact flag and environment and on every declared
+reader evaluating it dynamically or with a short cache and a safe
+fallback, and the paper trail from discovery to handoff.
 
 ## What is inside
 
@@ -39,6 +43,7 @@ and target versions, and the paper trail from discovery to handoff.
 | `slo_burn` | SLO burn rate and error budget gate: recent windows (total and bad event counts) judged by a Wilson interval on the bad event rate against fast and slow burn thresholds, verdict within budget, hold, or alert, with a remaining budget floor, per window budget consumption, and an exhaustion projection; missing, undersized, duplicated, or inconsistent windows fail closed to hold |
 | `embedding_gate` | Embedding and index promotion gate: writer and reader agreement with the candidate identity (index version, embedding model, dimension, normalization, distance metric), backfill coverage and stale fraction floors, probe vectors read back from the index checked against the declared dimension and unit normalization claim, and recall evidence pinned to the index versions judged per suite and slice against a regression tolerance, verdict promote, hold, or reject |
 | `rollback_gate` | Rollback readiness gate: candidate, incumbent, and target identity agreement with digests, target artifact availability, state change reversibility (reversible, compensating, irreversible) with verified compensations, and a rehearsal ledger pinned to the exact candidate and target versions judged on a Wilson interval for the success rate, the slowest successful restore against a budget, rehearsal recency, named smoke checks, and data loss, verdict ready, hold, or not ready |
+| `flag_gate` | Feature flag and kill switch readiness gate: flag identity with owner, expiry, and a safe default state, surface agreement on flag name, environment, and configuration digest with dynamic or short-cache evaluation and a safe fallback state, and a drill ledger pinned to the exact flag and environment judged on a Wilson interval for the success rate, the slowest successful flip against a propagation budget, drill recency, the observed safe state, and verified surface coverage, verdict ready, hold, or not ready |
 | `canary` | Canary rollout decision: baseline vs canary trace and RAG signals against guardrail deltas (error rate, p95 latency, cost, faithfulness, recall), verdict promote, hold, or rollback, failing closed to hold on missing or undersized evidence |
 | `templates` | Eight Markdown templates from customer discovery to success review |
 | `synthetic` | Deterministic synthetic data for the demo and tests, labelled synthetic everywhere it appears |
@@ -143,6 +148,12 @@ fde-toolkit embedding-gate examples/synthetic-embedding-gate-config.json
 # ledger in a JSON config
 # (exit code 0 = ready, 2 = hold, 3 = not ready)
 fde-toolkit rollback-gate examples/synthetic-rollback-gate-config.json
+
+# Flag readiness gate: ready, hold, or not ready for a kill switch
+# from flag identity, declared surfaces, and a pinned drill ledger
+# in a JSON config
+# (exit code 0 = ready, 2 = hold, 3 = not ready)
+fde-toolkit flag-gate examples/synthetic-flag-gate-config.json
 
 # Templates: list them, or render one into a project folder
 fde-toolkit templates list
@@ -377,6 +388,35 @@ readiness = evaluate_rollback_readiness(
 )
 print(readiness["verdict"], readiness["reasons"])
 
+from fde_toolkit import evaluate_flag_readiness
+
+flag_readiness = evaluate_flag_readiness(
+    flag={"name": "support-model-v2", "environment": "production",
+          "config_digest": "sha256:flag-config",
+          "owner": "support-platform",
+          "enabled_state": "candidate", "safe_state": "incumbent",
+          "default_state": "incumbent",
+          "expires_at": "2027-03-31T00:00:00Z"},
+    surfaces=[
+        {"name": "support-api", "flag_name": "support-model-v2",
+         "environment": "production",
+         "config_digest": "sha256:flag-config",
+         "evaluation_mode": "dynamic",
+         "fallback_state": "incumbent"},
+        {"name": "support-worker", "flag_name": "support-model-v2",
+         "environment": "production",
+         "config_digest": "sha256:flag-config",
+         "evaluation_mode": "cached", "cache_ttl_seconds": 60,
+         "fallback_state": "incumbent"},
+    ],
+    # Only drills pinned to this flag in production count.
+    drills=drill_ledger,  # records from actually flipping it
+    evaluated_at="2026-12-29T09:00:00Z",
+    thresholds={"required_surfaces": ["support-api"],
+                "max_propagation_seconds": 300},
+)
+print(flag_readiness["verdict"], flag_readiness["reasons"])
+
 from fde_toolkit import evaluate_canary
 
 decision = evaluate_canary(
@@ -609,6 +649,31 @@ print(decision["verdict"], decision["reasons"])
   measures the decision rule on seeded synthetic scenarios,
   including the undeclared state change family that reads ready as
   a documented limit.
+- The flag readiness gate decides whether the kill switch can be
+  pulled, where the rollback gate decides whether the target can
+  be restored. A flag fails in quiet ways: a surface reads it only
+  at startup, caches it longer than the incident budget, falls
+  back to the enabled state when the flag service is unreachable,
+  or reads the same flag name in another environment, and the
+  flag itself may have no owner, no expiry date, a non-safe
+  default, or a safe state equal to the enabled state. The gate
+  checks flag identity with owner and expiry, surface agreement
+  on flag, environment, and configuration digest, evaluation mode
+  and cache lifetime against the propagation budget, and fallback
+  state. Drills count only when pinned to the exact flag and
+  environment, the success rate is judged by a Wilson interval
+  against a floor (so three clean drills hold instead of reading
+  as proof), the slowest successful flip is judged against the
+  budget rather than the fastest or the mean, and the latest drill
+  must have succeeded recently, observed the safe state, and
+  verified every declared surface. Missing, stale, duplicated, or
+  unpinned evidence holds; a measured violation is not ready even
+  when other evidence is missing. The gate cannot prove the
+  drills ran where the records claim or that the surface list
+  names every reader; an undeclared reader is invisible to it.
+  `eval/run_flag_gate_eval.py` measures the decision rule on
+  seeded synthetic scenarios, including the undeclared surface
+  family that reads ready as a documented limit.
 - Templates leave unfilled `{{placeholders}}` visible. A half-filled
   deployment doc should look half-filled.
 - Evidence bundles make a gate decision auditable after the fact. A
@@ -785,6 +850,22 @@ overriding any `RollbackGateThresholds` field. Any section may be
 omitted, but omitted evidence holds the verdict: that is the
 fail-closed rule working as intended.
 
+Flag gate config file: a JSON object with `flag` identity
+(`name`, `environment`, `config_digest`, `owner`, `enabled_state`,
+`safe_state`, `default_state`, `expires_at`), `surfaces` (a list of
+records with `name`, `flag_name`, `environment`, `config_digest`,
+`evaluation_mode` as `dynamic`, `cached`, or `startup_only`,
+`cache_ttl_seconds` for cached readers, and `fallback_state`),
+`drills` (a list of records with `drill_id`, `flag_name`,
+`environment`, `config_digest`, `completed_at`,
+`propagation_seconds`, `outcome` as `success`, `failure`, or
+`partial`, `observed_state`, `verified_surfaces`, and
+`failed_surfaces`), `evaluated_at` as an ISO 8601 timestamp the
+drill age and flag expiry are judged at, and an optional
+`thresholds` object overriding any `FlagGateThresholds` field. Any
+section may be omitted, but omitted evidence holds the verdict:
+that is the fail-closed rule working as intended.
+
 Canary config file: a JSON object with `baseline` and `canary`
 sections, each holding `traces` (a `summarize_traces` result) and
 `rag` (an `evaluate_rag_dataset` result), plus an optional
@@ -884,6 +965,15 @@ Requires Python 3.10 or newer. No runtime dependencies.
   incident would actually run, and set the success floor, restore
   budget, and rehearsal age limit before looking at the ledger, and
   do not keep rehearsing until the interval passes and then stop.
+- Flag gate evidence is a ledger the caller supplies. The gate
+  cannot prove a drill ran where or when the record claims, that
+  the surface list names every reader of the flag, or that the
+  safe state is itself healthy; an undeclared reader reads as no
+  reader at all. Read surface declarations from the running
+  configuration, drill in an environment that resembles
+  production, and set the success floor, propagation budget, and
+  drill age limit before looking at the ledger, and do not keep
+  drilling until the interval passes and then stop.
 - The readiness checklist is a starting point. Add the items your
   regulated customers require, and keep the required flags honest.
 - An unsigned evidence bundle proves a record was not casually
@@ -900,7 +990,7 @@ If this software helps your work, please cite it:
 @software{fdetoolkit2026,
   author = {Kumbar, Prateek Kumar},
   title = {fde-toolkit: a forward deployed engineer toolkit for GenAI},
-  version = {0.12.0},
+  version = {0.13.0},
   year = {2026},
   url = {https://github.com/prateekkumbar4546/fde-toolkit}
 }

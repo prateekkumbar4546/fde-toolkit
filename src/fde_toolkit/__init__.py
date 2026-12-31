@@ -51,6 +51,14 @@ Standard library only. Four working parts:
   candidate and target versions judged on success interval, slowest
   successful restore against a budget, recency, smoke checks, and
   data loss.
+- ``flag_gate``: feature flag and kill switch readiness gate
+  (ready, hold, or not ready): flag identity with owner, expiry,
+  and a safe default, surface agreement on flag, environment, and
+  configuration digest with dynamic or short-cache evaluation and
+  a safe fallback, and drills pinned to the exact flag and
+  environment judged on success interval, slowest propagation
+  against a budget, recency, observed safe state, and verified
+  surface coverage.
 - ``templates``: customer discovery to deployment Markdown templates.
 """
 
@@ -96,6 +104,11 @@ from .rollback_gate import (
     evaluate_rollback_readiness,
     format_rollback_readiness,
 )
+from .flag_gate import (
+    FlagGateThresholds,
+    evaluate_flag_readiness,
+    format_flag_readiness,
+)
 from .gate import GateThresholds, evaluate_gate, format_gate
 from .prompt_registry import EvalRun, PromptRegistry, PromptVersion, compare_evals
 from .rag_eval import (
@@ -111,7 +124,7 @@ from .readiness import DEFAULT_CHECKLIST, score_readiness
 from .otel import load_traces_otlp, traces_from_otlp
 from .traces import Trace, load_traces_jsonl, summarize_traces
 
-__version__ = "0.12.0"
+__version__ = "0.13.0"
 
 __all__ = [
     "CanaryThresholds",
@@ -120,6 +133,7 @@ __all__ = [
     "ShadowThresholds",
     "SloBurnThresholds",
     "EmbeddingGateThresholds",
+    "FlagGateThresholds",
     "DEFAULT_CHECKLIST",
     "EvalRun",
     "GateThresholds",
@@ -139,6 +153,7 @@ __all__ = [
     "evaluate_shadow",
     "evaluate_slo_burn",
     "evaluate_embedding_promotion",
+    "evaluate_flag_readiness",
     "evaluate_gate",
     "evaluate_inference_budget",
     "evaluate_prompt_promotion",
@@ -150,6 +165,7 @@ __all__ = [
     "format_shadow",
     "format_slo_burn",
     "format_embedding_gate",
+    "format_flag_readiness",
     "format_gate",
     "format_inference_budget",
     "format_prompt_gate",

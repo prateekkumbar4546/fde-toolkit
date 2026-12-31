@@ -1,5 +1,97 @@
 # Changelog
 
+## 0.13.0 - 2026-12-31
+
+Feature flag and kill switch readiness gate. The rollback gate
+decides whether a recorded target can be restored, but the lever
+teams reach for first is usually a flag flip, and that lever
+fails in its own quiet ways. A surface may read the flag only at
+startup, cache it longer than the incident budget allows, fall
+back to the enabled state when the flag service is unreachable,
+or read the same flag name in a different environment. The flag
+itself may have no owner, no expiry date, a default that enables
+the candidate, or a safe state equal to the enabled state. Each
+of those is discovered during the incident if nobody checks
+before the candidate serves traffic.
+
+- New `fde_toolkit.flag_gate` module.
+  `evaluate_flag_readiness` takes flag identity, the surfaces
+  that read the flag, a drill ledger of actually flipping it to
+  the safe state, and a stated evaluation time, and returns
+  ready, hold, or not ready. The flag must name an environment,
+  a configuration digest, and an owner by default, carry an
+  expiry date after the evaluation time, and declare distinct
+  enabled and safe states with the default state equal to the
+  safe state, so a flag service outage cannot serve the
+  candidate. An expired flag is not ready, because a stale flag
+  sweep may remove the kill switch; a missing owner or expiry
+  holds.
+- Every declared surface must read this flag, in this
+  environment, with a matching configuration digest when one is
+  recorded. A surface that reads the flag only at startup is not
+  ready, because flipping the flag cannot reach it without a
+  restart. A cached surface must declare a cache lifetime inside
+  the propagation budget; a longer cache is not ready, because
+  the flip cannot arrive in time while the cache holds the old
+  value. A fallback state that is not the safe state is not
+  ready. Required surfaces can be named, duplicate surface names
+  hold, and omitting or emptying the surface list holds.
+- Only drills pinned to the exact flag name and environment
+  count, with the configuration digest checked when present;
+  drills of another flag or environment are reported and
+  ignored, so a staging flip cannot vouch for production. The
+  success rate over pinned drills is judged by a Wilson interval
+  against a floor (0.5 by default): the whole interval at or
+  above the floor passes, entirely below it is not ready, and
+  straddling it holds, so three clean drills hold under the
+  defaults instead of reading as proof. The latest pinned drill
+  must have succeeded; a latest failure or partial flip is not
+  ready even when older drills passed. Duplicate drill ids
+  hold.
+- Propagation reads the tail of the ledger: the slowest
+  successful pinned flip, not the fastest and not the mean, is
+  judged against the budget (300 seconds by default), because an
+  incident pays the slow flip. The latest pinned drill must sit
+  inside a maximum age (30 days by default) at the stated
+  evaluation time; a stale drill holds until the switch is
+  flipped again, and a future dated drill holds because the
+  clocks disagree. An optional required environment must match
+  the flag and the latest drill. The latest successful drill
+  must report the observed state after the flip, and that state
+  must be the safe state; it must also name the surfaces it
+  verified, covering every declared surface. A successful drill
+  that lists failed surfaces is not ready. A measured not ready
+  still reports when other evidence is missing, and the reasons
+  list names every hold next to it. The gate cannot prove the
+  drills ran where the records claim, that the surface list
+  names every reader, or that the safe state is itself healthy;
+  the module docs say so.
+- CLI: `fde-toolkit flag-gate <config.json>` reading flag,
+  surfaces, drills, evaluated_at, and optional thresholds; exit
+  code 0 means ready, 2 means hold, 3 means not ready. The demo
+  now includes the gate over a synthetic drill ledger, where it
+  reads ready (six pinned drills, slowest flip 118 seconds
+  inside the 300 second budget, success interval 0.610 to
+  1.000). Synthetic config example under `examples/`.
+- New seeded eval, `eval/run_flag_gate_eval.py`: 29 families, 40
+  synthetic scenarios each, seed 42. A clean pinned ledger reads
+  ready 40/40. A startup-only surface, a cache longer than the
+  budget, a non-safe fallback or default, a safe state equal to
+  the enabled state, an expired flag, a surface reading another
+  flag or environment, a surface or drill digest disagreement, a
+  latest failed or partial drill, repeated failures, a slowest
+  flip over budget, an observed enabled state, a success with
+  failed surfaces, and a startup-only surface next to a missing
+  owner read not ready 40/40 each. A cached surface without a
+  cache lifetime, a missing owner or expiry, omitted surfaces,
+  an unpinned ledger, three clean drills on a straddling
+  interval, a stale or future dated latest drill, an unverified
+  surface, and duplicate drill ids hold 40/40 each. An
+  undeclared reader reads ready 40/40, pinning the documented
+  limit. Synthetic templates only; counts describe the decision
+  rule, not real flags.
+- Test suite grows from 527 to 584 tests.
+
 ## 0.12.0 - 2026-12-30
 
 Rollback readiness gate. The promotion gates record a rollback

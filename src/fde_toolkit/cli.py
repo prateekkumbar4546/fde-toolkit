@@ -8,7 +8,8 @@ JSON file, a shadow comparison config JSON file, an inference
 budget config JSON file, a checkpoint promotion config JSON file,
 a prompt promotion config JSON file, an SLO burn config JSON file,
 an embedding promotion config JSON file, a rollback readiness
-config JSON file, and the Markdown templates.
+config JSON file, a flag readiness config JSON file, and the
+Markdown templates.
 """
 
 from __future__ import annotations
@@ -53,6 +54,7 @@ from .rollback_gate import (
     evaluate_rollback_readiness,
     format_rollback_readiness,
 )
+from .flag_gate import evaluate_flag_readiness, format_flag_readiness
 from .gate import evaluate_gate, format_gate
 from .prompt_registry import PromptRegistry
 from .rag_eval import RagCase, evaluate_rag_dataset
@@ -71,6 +73,7 @@ from .synthetic import (
     synthetic_shadow_pairs,
     synthetic_slo_burn_inputs,
     synthetic_embedding_gate_inputs,
+    synthetic_flag_gate_inputs,
     synthetic_rollback_gate_inputs,
     synthetic_registry,
     synthetic_traces,
@@ -124,6 +127,8 @@ def run_demo(as_json: bool = False) -> dict:
         **synthetic_embedding_gate_inputs())
     rollback_gate = evaluate_rollback_readiness(
         **synthetic_rollback_gate_inputs())
+    flag_gate = evaluate_flag_readiness(
+        **synthetic_flag_gate_inputs())
     report = {
         "data_label": SYNTHETIC_LABEL,
         "rag_eval": {
@@ -153,6 +158,7 @@ def run_demo(as_json: bool = False) -> dict:
         "slo_burn": slo_burn,
         "embedding_gate": embedding_gate,
         "rollback_gate": rollback_gate,
+        "flag_gate": flag_gate,
         "templates": [row["name"] for row in list_templates()],
     }
     if as_json:
@@ -261,6 +267,13 @@ def run_demo(as_json: bool = False) -> dict:
     print("passing, so the verdict is ready. A deleted target, an")
     print("uncompensated irreversible change, or a latest failed")
     print("rehearsal would read not ready instead.")
+    print()
+    print("== Flag readiness gate (synthetic drill ledger) ==")
+    print(format_flag_readiness(flag_gate))
+    print("Six pinned drills flip the flag to the safe state inside")
+    print("the propagation budget with every surface verified, so")
+    print("the verdict is ready. A startup-only surface, a long")
+    print("cache, or a non-safe fallback would read not ready.")
     print()
     print("== Templates ==")
     for name in report["templates"]:
@@ -542,6 +555,43 @@ def _cmd_rollback_gate(args: argparse.Namespace) -> int:
         _print_json(report)
     else:
         print(format_rollback_readiness(report))
+    # Exit codes let CI tell the three verdicts apart: 0 ready,
+    # 2 hold, 3 not ready.
+    return {"ready": 0, "hold": 2, "not_ready": 3}[report["verdict"]]
+
+
+def _load_flag_gate_config(path: str) -> dict:
+    config = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(config, dict):
+        raise ValueError("flag gate config must be a JSON object")
+    known = {"flag", "surfaces", "drills", "evaluated_at",
+             "thresholds", "_label", "data_label"}
+    unknown = sorted(set(config) - known)
+    if unknown:
+        raise ValueError(
+            f"unknown flag gate config keys: "
+            f"{', '.join(unknown)}")
+    for key in ("flag", "thresholds"):
+        if config.get(key) is not None \
+                and not isinstance(config[key], dict):
+            raise ValueError(
+                f"flag gate config {key} must be a JSON object")
+    for key in ("surfaces", "drills"):
+        if config.get(key) is not None \
+                and not isinstance(config[key], list):
+            raise ValueError(
+                f"flag gate config {key} must be a JSON list")
+    return {key: config.get(key) for key in (
+        "flag", "surfaces", "drills", "evaluated_at", "thresholds")}
+
+
+def _cmd_flag_gate(args: argparse.Namespace) -> int:
+    report = evaluate_flag_readiness(
+        **_load_flag_gate_config(args.file))
+    if args.json:
+        _print_json(report)
+    else:
+        print(format_flag_readiness(report))
     # Exit codes let CI tell the three verdicts apart: 0 ready,
     # 2 hold, 3 not ready.
     return {"ready": 0, "hold": 2, "not_ready": 3}[report["verdict"]]
@@ -831,7 +881,8 @@ def build_parser() -> argparse.ArgumentParser:
             "mode comparison, an inference budget gate, a "
             "checkpoint promotion gate, a prompt and config "
             "promotion gate, an SLO burn gate, an embedding and "
-            "index promotion gate, and deployment templates."
+            "index promotion gate, a rollback readiness gate, a "
+            "flag readiness gate, and deployment templates."
         ),
     )
     parser.add_argument("--version", action="version", version=__version__)
@@ -1038,6 +1089,21 @@ def build_parser() -> argparse.ArgumentParser:
     )
     rollback_gate.add_argument("--json", action="store_true")
     rollback_gate.set_defaults(func=_cmd_rollback_gate)
+
+    flag_gate = sub.add_parser(
+        "flag-gate",
+        help="ready, hold, or not ready for a feature flag kill "
+        "switch from flag identity, surfaces, and a pinned drill "
+        "ledger in a JSON config "
+        "(exit code 0 = ready, 2 = hold, 3 = not ready)",
+    )
+    flag_gate.add_argument(
+        "file",
+        help="JSON object with flag, surfaces, drills, "
+        "evaluated_at, and optional thresholds",
+    )
+    flag_gate.add_argument("--json", action="store_true")
+    flag_gate.set_defaults(func=_cmd_flag_gate)
 
     evidence = sub.add_parser(
         "evidence",

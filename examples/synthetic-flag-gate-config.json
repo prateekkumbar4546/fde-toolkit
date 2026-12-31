@@ -1,0 +1,146 @@
+{
+  "_label": "SYNTHETIC DATA (invented for demo purposes, not a real system)",
+  "flag": {
+    "name": "support-model-v2",
+    "environment": "production",
+    "config_digest": "77aee90bc228d57dc5b60017d2e26329f7dd1d923a4d5af85c2d77f5c1473407",
+    "owner": "support-platform",
+    "enabled_state": "candidate",
+    "safe_state": "incumbent",
+    "default_state": "incumbent",
+    "expires_at": "2027-03-31T00:00:00Z"
+  },
+  "surfaces": [
+    {
+      "name": "support-api",
+      "flag_name": "support-model-v2",
+      "environment": "production",
+      "config_digest": "77aee90bc228d57dc5b60017d2e26329f7dd1d923a4d5af85c2d77f5c1473407",
+      "evaluation_mode": "dynamic",
+      "fallback_state": "incumbent"
+    },
+    {
+      "name": "support-worker",
+      "flag_name": "support-model-v2",
+      "environment": "production",
+      "config_digest": "77aee90bc228d57dc5b60017d2e26329f7dd1d923a4d5af85c2d77f5c1473407",
+      "evaluation_mode": "cached",
+      "cache_ttl_seconds": 60,
+      "fallback_state": "incumbent"
+    },
+    {
+      "name": "admin-console",
+      "flag_name": "support-model-v2",
+      "environment": "production",
+      "config_digest": "77aee90bc228d57dc5b60017d2e26329f7dd1d923a4d5af85c2d77f5c1473407",
+      "evaluation_mode": "dynamic",
+      "fallback_state": "incumbent"
+    }
+  ],
+  "drills": [
+    {
+      "drill_id": "syn-drill-1",
+      "flag_name": "support-model-v2",
+      "environment": "production",
+      "config_digest": "77aee90bc228d57dc5b60017d2e26329f7dd1d923a4d5af85c2d77f5c1473407",
+      "completed_at": "2026-12-08T09:00:00Z",
+      "propagation_seconds": 64,
+      "outcome": "success",
+      "observed_state": "incumbent",
+      "verified_surfaces": [
+        "support-api",
+        "support-worker",
+        "admin-console"
+      ],
+      "failed_surfaces": []
+    },
+    {
+      "drill_id": "syn-drill-2",
+      "flag_name": "support-model-v2",
+      "environment": "production",
+      "config_digest": "77aee90bc228d57dc5b60017d2e26329f7dd1d923a4d5af85c2d77f5c1473407",
+      "completed_at": "2026-12-11T09:00:00Z",
+      "propagation_seconds": 92,
+      "outcome": "success",
+      "observed_state": "incumbent",
+      "verified_surfaces": [
+        "support-api",
+        "support-worker",
+        "admin-console"
+      ],
+      "failed_surfaces": []
+    },
+    {
+      "drill_id": "syn-drill-3",
+      "flag_name": "support-model-v2",
+      "environment": "production",
+      "config_digest": "77aee90bc228d57dc5b60017d2e26329f7dd1d923a4d5af85c2d77f5c1473407",
+      "completed_at": "2026-12-15T09:00:00Z",
+      "propagation_seconds": 118,
+      "outcome": "success",
+      "observed_state": "incumbent",
+      "verified_surfaces": [
+        "support-api",
+        "support-worker",
+        "admin-console"
+      ],
+      "failed_surfaces": []
+    },
+    {
+      "drill_id": "syn-drill-4",
+      "flag_name": "support-model-v2",
+      "environment": "production",
+      "config_digest": "77aee90bc228d57dc5b60017d2e26329f7dd1d923a4d5af85c2d77f5c1473407",
+      "completed_at": "2026-12-19T09:00:00Z",
+      "propagation_seconds": 71,
+      "outcome": "success",
+      "observed_state": "incumbent",
+      "verified_surfaces": [
+        "support-api",
+        "support-worker",
+        "admin-console"
+      ],
+      "failed_surfaces": []
+    },
+    {
+      "drill_id": "syn-drill-5",
+      "flag_name": "support-model-v2",
+      "environment": "production",
+      "config_digest": "77aee90bc228d57dc5b60017d2e26329f7dd1d923a4d5af85c2d77f5c1473407",
+      "completed_at": "2026-12-23T09:00:00Z",
+      "propagation_seconds": 88,
+      "outcome": "success",
+      "observed_state": "incumbent",
+      "verified_surfaces": [
+        "support-api",
+        "support-worker",
+        "admin-console"
+      ],
+      "failed_surfaces": []
+    },
+    {
+      "drill_id": "syn-drill-6",
+      "flag_name": "support-model-v2",
+      "environment": "production",
+      "config_digest": "77aee90bc228d57dc5b60017d2e26329f7dd1d923a4d5af85c2d77f5c1473407",
+      "completed_at": "2026-12-27T09:00:00Z",
+      "propagation_seconds": 79,
+      "outcome": "success",
+      "observed_state": "incumbent",
+      "verified_surfaces": [
+        "support-api",
+        "support-worker",
+        "admin-console"
+      ],
+      "failed_surfaces": []
+    }
+  ],
+  "evaluated_at": "2026-12-29T09:00:00Z",
+  "thresholds": {
+    "required_surfaces": [
+      "support-api",
+      "support-worker"
+    ],
+    "required_environment": "production"
+  }
+}

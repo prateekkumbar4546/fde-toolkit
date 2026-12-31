@@ -647,3 +647,74 @@ def synthetic_rollback_gate_inputs() -> dict:
             "required_environment": "production-like",
         },
     }
+
+
+def synthetic_flag_gate_inputs() -> dict:
+    """Flag readiness inputs, invented flag, surfaces, and drills.
+
+    Six pinned drills flip the flag to the safe state and all
+    succeed, the slowest propagating in 118 seconds inside the
+    300 second budget, the latest two days before the evaluation
+    time observing the safe state on every declared surface. The
+    surfaces read the flag dynamically or with a short cache, fall
+    back to the safe state, and agree on the configuration digest,
+    so the demo verdict is ready. The digest is a hash of a
+    synthetic label, not of any real configuration.
+    """
+    digest = _synthetic_digest("support-model-v2-flag-config")
+    surface_names = ["support-api", "support-worker", "admin-console"]
+    drills = []
+    for index, (day, propagation) in enumerate([
+            (8, 64), (11, 92), (15, 118),
+            (19, 71), (23, 88), (27, 79)]):
+        drills.append({
+            "drill_id": f"syn-drill-{index + 1}",
+            "flag_name": "support-model-v2",
+            "environment": "production",
+            "config_digest": digest,
+            "completed_at": f"2026-12-{day:02d}T09:00:00Z",
+            "propagation_seconds": propagation,
+            "outcome": "success",
+            "observed_state": "incumbent",
+            "verified_surfaces": list(surface_names),
+            "failed_surfaces": [],
+        })
+    return {
+        "flag": {
+            "name": "support-model-v2",
+            "environment": "production",
+            "config_digest": digest,
+            "owner": "support-platform",
+            "enabled_state": "candidate",
+            "safe_state": "incumbent",
+            "default_state": "incumbent",
+            "expires_at": "2027-03-31T00:00:00Z",
+        },
+        "surfaces": [
+            {"name": "support-api",
+             "flag_name": "support-model-v2",
+             "environment": "production",
+             "config_digest": digest,
+             "evaluation_mode": "dynamic",
+             "fallback_state": "incumbent"},
+            {"name": "support-worker",
+             "flag_name": "support-model-v2",
+             "environment": "production",
+             "config_digest": digest,
+             "evaluation_mode": "cached",
+             "cache_ttl_seconds": 60,
+             "fallback_state": "incumbent"},
+            {"name": "admin-console",
+             "flag_name": "support-model-v2",
+             "environment": "production",
+             "config_digest": digest,
+             "evaluation_mode": "dynamic",
+             "fallback_state": "incumbent"},
+        ],
+        "drills": drills,
+        "evaluated_at": "2026-12-29T09:00:00Z",
+        "thresholds": {
+            "required_surfaces": ["support-api", "support-worker"],
+            "required_environment": "production",
+        },
+    }
