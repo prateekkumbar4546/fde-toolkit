@@ -7,8 +7,8 @@ JSON file, a deployment gate config JSON file, a canary rollout config
 JSON file, a shadow comparison config JSON file, an inference
 budget config JSON file, a checkpoint promotion config JSON file,
 a prompt promotion config JSON file, an SLO burn config JSON file,
-an embedding promotion config JSON file,
-and the Markdown templates.
+an embedding promotion config JSON file, a rollback readiness
+config JSON file, and the Markdown templates.
 """
 
 from __future__ import annotations
@@ -49,6 +49,10 @@ from .embedding_gate import (
     evaluate_embedding_promotion,
     format_embedding_gate,
 )
+from .rollback_gate import (
+    evaluate_rollback_readiness,
+    format_rollback_readiness,
+)
 from .gate import evaluate_gate, format_gate
 from .prompt_registry import PromptRegistry
 from .rag_eval import RagCase, evaluate_rag_dataset
@@ -67,6 +71,7 @@ from .synthetic import (
     synthetic_shadow_pairs,
     synthetic_slo_burn_inputs,
     synthetic_embedding_gate_inputs,
+    synthetic_rollback_gate_inputs,
     synthetic_registry,
     synthetic_traces,
 )
@@ -117,6 +122,8 @@ def run_demo(as_json: bool = False) -> dict:
     slo_burn = evaluate_slo_burn(**synthetic_slo_burn_inputs())
     embedding_gate = evaluate_embedding_promotion(
         **synthetic_embedding_gate_inputs())
+    rollback_gate = evaluate_rollback_readiness(
+        **synthetic_rollback_gate_inputs())
     report = {
         "data_label": SYNTHETIC_LABEL,
         "rag_eval": {
@@ -145,6 +152,7 @@ def run_demo(as_json: bool = False) -> dict:
         },
         "slo_burn": slo_burn,
         "embedding_gate": embedding_gate,
+        "rollback_gate": rollback_gate,
         "templates": [row["name"] for row in list_templates()],
     }
     if as_json:
@@ -245,6 +253,14 @@ def run_demo(as_json: bool = False) -> dict:
     print("agreement, backfill nearly complete, and recall ahead")
     print("on both suites, so it promotes. A reader still on the")
     print("incumbent model would reject it.")
+    print()
+    print("== Rollback readiness gate (synthetic rehearsal ledger) ==")
+    print(format_rollback_readiness(rollback_gate))
+    print("Six pinned rehearsals restore the incumbent from the")
+    print("candidate inside the restore budget with smoke checks")
+    print("passing, so the verdict is ready. A deleted target, an")
+    print("uncompensated irreversible change, or a latest failed")
+    print("rehearsal would read not ready instead.")
     print()
     print("== Templates ==")
     for name in report["templates"]:
@@ -488,6 +504,47 @@ def _cmd_embedding_gate(args: argparse.Namespace) -> int:
     # Exit codes let CI tell the three verdicts apart: 0 promote,
     # 2 hold, 3 reject.
     return {"promote": 0, "hold": 2, "reject": 3}[report["verdict"]]
+
+
+def _load_rollback_gate_config(path: str) -> dict:
+    config = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(config, dict):
+        raise ValueError("rollback gate config must be a JSON object")
+    known = {"candidate", "incumbent", "rollback_target",
+             "state_changes", "rehearsals", "evaluated_at",
+             "thresholds", "_label", "data_label"}
+    unknown = sorted(set(config) - known)
+    if unknown:
+        raise ValueError(
+            f"unknown rollback gate config keys: "
+            f"{', '.join(unknown)}")
+    for key in ("candidate", "incumbent", "rollback_target",
+                "thresholds"):
+        if config.get(key) is not None \
+                and not isinstance(config[key], dict):
+            raise ValueError(
+                f"rollback gate config {key} must be a JSON object")
+    for key in ("state_changes", "rehearsals"):
+        if config.get(key) is not None \
+                and not isinstance(config[key], list):
+            raise ValueError(
+                f"rollback gate config {key} must be a JSON list")
+    return {key: config.get(key) for key in (
+        "candidate", "incumbent", "rollback_target",
+        "state_changes", "rehearsals", "evaluated_at",
+        "thresholds")}
+
+
+def _cmd_rollback_gate(args: argparse.Namespace) -> int:
+    report = evaluate_rollback_readiness(
+        **_load_rollback_gate_config(args.file))
+    if args.json:
+        _print_json(report)
+    else:
+        print(format_rollback_readiness(report))
+    # Exit codes let CI tell the three verdicts apart: 0 ready,
+    # 2 hold, 3 not ready.
+    return {"ready": 0, "hold": 2, "not_ready": 3}[report["verdict"]]
 
 
 def _load_shadow_config(path: str) -> dict:
@@ -965,6 +1022,22 @@ def build_parser() -> argparse.ArgumentParser:
     )
     embedding_gate.add_argument("--json", action="store_true")
     embedding_gate.set_defaults(func=_cmd_embedding_gate)
+
+    rollback_gate = sub.add_parser(
+        "rollback-gate",
+        help="ready, hold, or not ready for a recorded rollback "
+        "from identity, state changes, and a pinned rehearsal "
+        "ledger in a JSON config "
+        "(exit code 0 = ready, 2 = hold, 3 = not ready)",
+    )
+    rollback_gate.add_argument(
+        "file",
+        help="JSON object with candidate, incumbent, "
+        "rollback_target, state_changes, rehearsals, "
+        "evaluated_at, and optional thresholds",
+    )
+    rollback_gate.add_argument("--json", action="store_true")
+    rollback_gate.set_defaults(func=_cmd_rollback_gate)
 
     evidence = sub.add_parser(
         "evidence",

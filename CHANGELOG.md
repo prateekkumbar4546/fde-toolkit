@@ -1,5 +1,98 @@
 # Changelog
 
+## 0.12.0 - 2026-12-30
+
+Rollback readiness gate. The promotion gates record a rollback
+target before a candidate ships, but recording a target is not the
+same as being able to roll back. The target artifact may have been
+deleted by a retention policy, the rehearsal on file may restore a
+different pair of versions than the one about to ship, the restore
+may take longer than the incident budget allows, and the candidate
+may write state the incumbent cannot read. Each of those is
+discovered during the incident if nobody checks before the
+promotion.
+
+- New `fde_toolkit.rollback_gate` module.
+  `evaluate_rollback_readiness` takes candidate, incumbent, and
+  rollback target identity, the state changes the candidate makes,
+  a rehearsal ledger of actually restoring the target from the
+  candidate, and a stated evaluation time, and returns ready, hold,
+  or not ready. Candidate, incumbent, and target must agree on kind
+  and name, the candidate version must sort after the incumbent,
+  and the target must be the incumbent (relaxable for a deliberate
+  rollback past it), never the candidate itself. A candidate
+  carrying the incumbent version with a different digest rejects as
+  an in-place mutation, because there is no version left to roll
+  back to. Digests are required by default, and a target digest
+  that disagrees with the incumbent digest is not ready. A target
+  reported unavailable is not ready; a missing availability
+  declaration holds.
+- State changes are declared with a reversibility class.
+  Reversible changes pass. Compensating and irreversible changes
+  pass only with a verified compensation, such as a snapshot
+  restore that was itself rehearsed. An irreversible change with
+  no verified compensation is not ready, because restoring the
+  artifact cannot undo it. An unknown or missing class holds, and
+  omitting the list holds, while an empty list is the positive
+  claim that the candidate changes no state. Required state
+  changes can be named, and duplicate names hold.
+- Only rehearsals pinned to the candidate version as the source
+  and the target version as the destination count, with digests
+  checked when present; rehearsals of other pairs are reported and
+  ignored, so an older successful restore cannot vouch for this
+  promotion. The success rate over pinned rehearsals is judged by
+  a Wilson interval against a floor (0.5 by default): the whole
+  interval at or above the floor passes, entirely below it is not
+  ready, and straddling it holds, so three clean rehearsals hold
+  under the defaults instead of reading as proof. The latest
+  pinned rehearsal must have succeeded; a latest failure or partial
+  restore is not ready even when older rehearsals passed. Duplicate
+  rehearsal ids hold.
+- Restore time reads the tail of the ledger: the slowest
+  successful pinned restore, not the fastest and not the mean, is
+  judged against the budget (900 seconds by default), because an
+  incident pays the slow restore. The latest pinned rehearsal must
+  sit inside a maximum age (30 days by default) at the stated
+  evaluation time; a stale rehearsal holds until the restore is
+  rehearsed again, and a future dated rehearsal holds because the
+  clocks disagree. An optional required environment must match the
+  latest rehearsal. The latest successful rehearsal carries named
+  smoke checks: required checks must be present, a failed required
+  check is not ready, and the exact pass fraction must clear its
+  floor (all of them by default). Data loss above the allowance
+  (zero by default) on any pinned rehearsal is not ready, and a
+  missing count holds. A measured not ready still reports when
+  other evidence is missing, and the reasons list names every hold
+  next to it. The gate cannot prove the rehearsals ran where the
+  records claim, that the smoke checks cover what production
+  needs, or that the state change list is complete; the module
+  docs say so.
+- CLI: `fde-toolkit rollback-gate <config.json>` reading
+  candidate, incumbent, rollback target, state changes, rehearsals,
+  evaluated_at, and optional thresholds; exit code 0 means ready,
+  2 means hold, 3 means not ready. The demo now includes the gate
+  over a synthetic rehearsal ledger, where it reads ready (six
+  pinned rehearsals, slowest restore 640 seconds inside the 900
+  second budget, success interval 0.610 to 1.000). Synthetic config
+  example under `examples/`.
+- New seeded eval, `eval/run_rollback_gate_eval.py`: 25 families,
+  40 synthetic scenarios each, seed 42. A clean pinned ledger reads
+  ready 40/40. A deleted target, target equal to the candidate, an
+  in-place mutation, target digest disagreement, an uncompensated
+  irreversible change, a latest failed or partial rehearsal,
+  repeated failures, a slowest restore over budget, data loss, a
+  failed required smoke check, a rehearsal digest mismatch, and a
+  deleted target next to missing smoke evidence read not ready
+  40/40 each. Undeclared availability, an unverified compensating
+  change, omitted state changes, an unpinned ledger, three clean
+  rehearsals on a straddling interval, a stale or future dated
+  latest rehearsal, the wrong environment, a missing required
+  smoke check, and duplicate rehearsal ids hold 40/40 each. A
+  candidate declaring no state changes reads ready 40/40, pinning
+  the documented limit. Synthetic templates only; counts describe
+  the decision rule, not real restores.
+- Test suite grows from 470 to 527 tests.
+
 ## 0.11.0 - 2026-12-30
 
 Embedding and index promotion gate. The RAG eval scores retrieval

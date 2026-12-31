@@ -1,0 +1,222 @@
+{
+  "_label": "SYNTHETIC DATA (invented for demo purposes, not a real system)",
+  "candidate": {
+    "kind": "model",
+    "name": "support-model",
+    "version": "2.0.0",
+    "digest": "2ac08a6a805cac96cc33f481988a08e0a0c797c160e1bb6035be280c9fca2f7a"
+  },
+  "incumbent": {
+    "kind": "model",
+    "name": "support-model",
+    "version": "1.4.0",
+    "digest": "d2d82f8c254972f215c51dfacdae21968ca08093651fc5e312c909b18b290acf"
+  },
+  "rollback_target": {
+    "kind": "model",
+    "name": "support-model",
+    "version": "1.4.0",
+    "digest": "d2d82f8c254972f215c51dfacdae21968ca08093651fc5e312c909b18b290acf",
+    "artifact_available": true
+  },
+  "state_changes": [
+    {
+      "name": "serving-config",
+      "kind": "config",
+      "reversibility": "reversible"
+    },
+    {
+      "name": "cache-format",
+      "kind": "cache",
+      "reversibility": "compensating",
+      "compensation_verified": true
+    },
+    {
+      "name": "conversation-schema",
+      "kind": "schema",
+      "reversibility": "irreversible",
+      "compensation_verified": true
+    }
+  ],
+  "rehearsals": [
+    {
+      "rehearsal_id": "syn-rehearsal-1",
+      "from_version": "2.0.0",
+      "to_version": "1.4.0",
+      "environment": "production-like",
+      "completed_at": "2026-12-08T09:00:00Z",
+      "duration_seconds": 512,
+      "outcome": "success",
+      "smoke_checks": [
+        {
+          "name": "health",
+          "passed": true
+        },
+        {
+          "name": "golden-answers",
+          "passed": true
+        },
+        {
+          "name": "index-reads",
+          "passed": true
+        },
+        {
+          "name": "tool-calls",
+          "passed": true
+        }
+      ],
+      "data_loss_records": 0
+    },
+    {
+      "rehearsal_id": "syn-rehearsal-2",
+      "from_version": "2.0.0",
+      "to_version": "1.4.0",
+      "environment": "production-like",
+      "completed_at": "2026-12-11T09:00:00Z",
+      "duration_seconds": 588,
+      "outcome": "success",
+      "smoke_checks": [
+        {
+          "name": "health",
+          "passed": true
+        },
+        {
+          "name": "golden-answers",
+          "passed": true
+        },
+        {
+          "name": "index-reads",
+          "passed": true
+        },
+        {
+          "name": "tool-calls",
+          "passed": true
+        }
+      ],
+      "data_loss_records": 0
+    },
+    {
+      "rehearsal_id": "syn-rehearsal-3",
+      "from_version": "2.0.0",
+      "to_version": "1.4.0",
+      "environment": "production-like",
+      "completed_at": "2026-12-15T09:00:00Z",
+      "duration_seconds": 640,
+      "outcome": "success",
+      "smoke_checks": [
+        {
+          "name": "health",
+          "passed": true
+        },
+        {
+          "name": "golden-answers",
+          "passed": true
+        },
+        {
+          "name": "index-reads",
+          "passed": true
+        },
+        {
+          "name": "tool-calls",
+          "passed": true
+        }
+      ],
+      "data_loss_records": 0
+    },
+    {
+      "rehearsal_id": "syn-rehearsal-4",
+      "from_version": "2.0.0",
+      "to_version": "1.4.0",
+      "environment": "production-like",
+      "completed_at": "2026-12-19T09:00:00Z",
+      "duration_seconds": 545,
+      "outcome": "success",
+      "smoke_checks": [
+        {
+          "name": "health",
+          "passed": true
+        },
+        {
+          "name": "golden-answers",
+          "passed": true
+        },
+        {
+          "name": "index-reads",
+          "passed": true
+        },
+        {
+          "name": "tool-calls",
+          "passed": true
+        }
+      ],
+      "data_loss_records": 0
+    },
+    {
+      "rehearsal_id": "syn-rehearsal-5",
+      "from_version": "2.0.0",
+      "to_version": "1.4.0",
+      "environment": "production-like",
+      "completed_at": "2026-12-23T09:00:00Z",
+      "duration_seconds": 601,
+      "outcome": "success",
+      "smoke_checks": [
+        {
+          "name": "health",
+          "passed": true
+        },
+        {
+          "name": "golden-answers",
+          "passed": true
+        },
+        {
+          "name": "index-reads",
+          "passed": true
+        },
+        {
+          "name": "tool-calls",
+          "passed": true
+        }
+      ],
+      "data_loss_records": 0
+    },
+    {
+      "rehearsal_id": "syn-rehearsal-6",
+      "from_version": "2.0.0",
+      "to_version": "1.4.0",
+      "environment": "production-like",
+      "completed_at": "2026-12-27T09:00:00Z",
+      "duration_seconds": 573,
+      "outcome": "success",
+      "smoke_checks": [
+        {
+          "name": "health",
+          "passed": true
+        },
+        {
+          "name": "golden-answers",
+          "passed": true
+        },
+        {
+          "name": "index-reads",
+          "passed": true
+        },
+        {
+          "name": "tool-calls",
+          "passed": true
+        }
+      ],
+      "data_loss_records": 0
+    }
+  ],
+  "evaluated_at": "2026-12-29T09:00:00Z",
+  "thresholds": {
+    "required_smoke_checks": [
+      "health",
+      "golden-answers"
+    ],
+    "required_state_changes": [
+      "conversation-schema"
+    ],
+    "required_environment": "production-like"
+  }
+}

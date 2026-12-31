@@ -577,3 +577,73 @@ def synthetic_embedding_gate_inputs(
             "required_suites": ["synthetic-support-recall"],
         },
     }
+
+
+def synthetic_rollback_gate_inputs() -> dict:
+    """Rollback readiness inputs, invented model and rehearsal ledger.
+
+    Six pinned rehearsals restore the incumbent from the candidate
+    and all succeed, the slowest in 640 seconds inside the 900
+    second budget, the latest two days before the evaluation time
+    with every smoke check passing and no records lost. The
+    candidate writes a reversible config change, a compensating
+    cache format change with a verified compensation, and an
+    irreversible schema change covered by a verified snapshot
+    restore, so the demo verdict is ready. Digests are hashes of
+    synthetic labels, not of any real model.
+    """
+    incumbent_digest = _synthetic_digest("support-model-1.4.0")
+    incumbent = {
+        "kind": "model",
+        "name": "support-model",
+        "version": "1.4.0",
+        "digest": incumbent_digest,
+    }
+    smoke = [
+        {"name": "health", "passed": True},
+        {"name": "golden-answers", "passed": True},
+        {"name": "index-reads", "passed": True},
+        {"name": "tool-calls", "passed": True},
+    ]
+    rehearsals = []
+    for index, (day, duration) in enumerate([
+            (8, 512), (11, 588), (15, 640),
+            (19, 545), (23, 601), (27, 573)]):
+        rehearsals.append({
+            "rehearsal_id": f"syn-rehearsal-{index + 1}",
+            "from_version": "2.0.0",
+            "to_version": "1.4.0",
+            "environment": "production-like",
+            "completed_at": f"2026-12-{day:02d}T09:00:00Z",
+            "duration_seconds": duration,
+            "outcome": "success",
+            "smoke_checks": [dict(row) for row in smoke],
+            "data_loss_records": 0,
+        })
+    return {
+        "candidate": {
+            "kind": "model",
+            "name": "support-model",
+            "version": "2.0.0",
+            "digest": _synthetic_digest("support-model-2.0.0"),
+        },
+        "incumbent": incumbent,
+        "rollback_target": {**incumbent, "artifact_available": True},
+        "state_changes": [
+            {"name": "serving-config", "kind": "config",
+             "reversibility": "reversible"},
+            {"name": "cache-format", "kind": "cache",
+             "reversibility": "compensating",
+             "compensation_verified": True},
+            {"name": "conversation-schema", "kind": "schema",
+             "reversibility": "irreversible",
+             "compensation_verified": True},
+        ],
+        "rehearsals": rehearsals,
+        "evaluated_at": "2026-12-29T09:00:00Z",
+        "thresholds": {
+            "required_smoke_checks": ["health", "golden-answers"],
+            "required_state_changes": ["conversation-schema"],
+            "required_environment": "production-like",
+        },
+    }

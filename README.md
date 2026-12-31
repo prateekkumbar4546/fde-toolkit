@@ -16,8 +16,10 @@ version and with a rollback target recorded, a canary rollout
 decision once a slice is serving, an SLO burn rate gate that
 watches the error budget once a deployment is live, an embedding
 and index promotion gate that decides whether a new embedding
-model or index version may take over from the incumbent, and the
-paper trail from discovery to handoff.
+model or index version may take over from the incumbent, a rollback
+readiness gate that decides whether the recorded rollback target can
+actually be restored, on rehearsals pinned to the exact candidate
+and target versions, and the paper trail from discovery to handoff.
 
 ## What is inside
 
@@ -36,6 +38,7 @@ paper trail from discovery to handoff.
 | `prompt_gate` | Prompt and config promotion gate: candidate and incumbent identity agreement (kind, name, version ordering, content digests), eval evidence pinned to the candidate and incumbent versions with a suite name, sample size, and pass rate or score with an interval per side, regression against the incumbent within a stated tolerance, a recorded rollback target, verdict promote, hold, or reject, plus a verifiable evidence bundle for the decision |
 | `slo_burn` | SLO burn rate and error budget gate: recent windows (total and bad event counts) judged by a Wilson interval on the bad event rate against fast and slow burn thresholds, verdict within budget, hold, or alert, with a remaining budget floor, per window budget consumption, and an exhaustion projection; missing, undersized, duplicated, or inconsistent windows fail closed to hold |
 | `embedding_gate` | Embedding and index promotion gate: writer and reader agreement with the candidate identity (index version, embedding model, dimension, normalization, distance metric), backfill coverage and stale fraction floors, probe vectors read back from the index checked against the declared dimension and unit normalization claim, and recall evidence pinned to the index versions judged per suite and slice against a regression tolerance, verdict promote, hold, or reject |
+| `rollback_gate` | Rollback readiness gate: candidate, incumbent, and target identity agreement with digests, target artifact availability, state change reversibility (reversible, compensating, irreversible) with verified compensations, and a rehearsal ledger pinned to the exact candidate and target versions judged on a Wilson interval for the success rate, the slowest successful restore against a budget, rehearsal recency, named smoke checks, and data loss, verdict ready, hold, or not ready |
 | `canary` | Canary rollout decision: baseline vs canary trace and RAG signals against guardrail deltas (error rate, p95 latency, cost, faithfulness, recall), verdict promote, hold, or rollback, failing closed to hold on missing or undersized evidence |
 | `templates` | Eight Markdown templates from customer discovery to success review |
 | `synthetic` | Deterministic synthetic data for the demo and tests, labelled synthetic everywhere it appears |
@@ -134,6 +137,12 @@ fde-toolkit slo-burn examples/synthetic-slo-burn-config.json
 # probe vectors, and pinned recall evidence in a JSON config
 # (exit code 0 = promote, 2 = hold, 3 = reject)
 fde-toolkit embedding-gate examples/synthetic-embedding-gate-config.json
+
+# Rollback readiness gate: ready, hold, or not ready for a recorded
+# rollback from identity, state changes, and a pinned rehearsal
+# ledger in a JSON config
+# (exit code 0 = ready, 2 = hold, 3 = not ready)
+fde-toolkit rollback-gate examples/synthetic-rollback-gate-config.json
 
 # Templates: list them, or render one into a project folder
 fde-toolkit templates list
@@ -345,6 +354,29 @@ promotion = evaluate_embedding_promotion(
 )
 print(promotion["verdict"], promotion["reasons"])
 
+from fde_toolkit import evaluate_rollback_readiness
+
+readiness = evaluate_rollback_readiness(
+    candidate={"kind": "model", "name": "support-model",
+               "version": "2.0.0", "digest": "sha256:candidate"},
+    incumbent={"kind": "model", "name": "support-model",
+               "version": "1.4.0", "digest": "sha256:incumbent"},
+    rollback_target={"kind": "model", "name": "support-model",
+                     "version": "1.4.0", "digest": "sha256:incumbent",
+                     "artifact_available": True},
+    state_changes=[
+        {"name": "conversation-schema", "kind": "schema",
+         "reversibility": "irreversible",
+         "compensation_verified": True},
+    ],
+    # Only rehearsals pinned to 2.0.0 restoring 1.4.0 count.
+    rehearsals=rehearsal_ledger,  # records from the restore drills
+    evaluated_at="2026-12-29T09:00:00Z",
+    thresholds={"required_smoke_checks": ["health"],
+                "max_restore_seconds": 900},
+)
+print(readiness["verdict"], readiness["reasons"])
+
 from fde_toolkit import evaluate_canary
 
 decision = evaluate_canary(
@@ -552,6 +584,31 @@ print(decision["verdict"], decision["reasons"])
   `eval/run_embedding_gate_eval.py` measures the decision rule on
   seeded synthetic scenarios, including the wrong suite family
   that promotes as a documented limit.
+- The rollback readiness gate decides whether the rollback target
+  the other gates record can actually be restored. A recorded
+  target fails in quiet ways: retention deletes the artifact, the
+  rehearsal on file restored a different pair of versions, the
+  restore takes longer than the incident budget, or the candidate
+  wrote state the incumbent cannot read. The gate checks identity
+  agreement across candidate, incumbent, and target with digests,
+  target availability, and state change reversibility, where an
+  irreversible change without a verified compensation is not ready
+  because restoring the artifact cannot undo it. Rehearsals count
+  only when pinned to the exact candidate and target versions, the
+  success rate is judged by a Wilson interval against a floor (so
+  three clean rehearsals hold instead of reading as proof), the
+  slowest successful restore is judged against the budget rather
+  than the fastest or the mean, and the latest rehearsal must have
+  succeeded recently, in the required environment when one is set,
+  with named smoke checks passing and no records lost. Missing,
+  stale, duplicated, or unpinned evidence holds; a measured
+  violation is not ready even when other evidence is missing. The
+  gate cannot prove the rehearsals ran where the records claim or
+  that the state change list is complete; an undeclared schema
+  change is invisible to it. `eval/run_rollback_gate_eval.py`
+  measures the decision rule on seeded synthetic scenarios,
+  including the undeclared state change family that reads ready as
+  a documented limit.
 - Templates leave unfilled `{{placeholders}}` visible. A half-filled
   deployment doc should look half-filled.
 - Evidence bundles make a gate decision auditable after the fact. A
@@ -711,6 +768,23 @@ score with `ci_low`, `ci_high`, and `confidence`. Any section may
 be omitted, but omitted evidence holds the promotion: that is the
 fail-closed rule working as intended.
 
+Rollback gate config file: a JSON object with `candidate`,
+`incumbent`, and `rollback_target` identity (`kind`, `name`,
+dotted numeric `version`, `digest`, and `artifact_available` on the
+target), `state_changes` (a list of records with `name`, optional
+`kind`, `reversibility` as `reversible`, `compensating`, or
+`irreversible`, and `compensation_verified`; an empty list claims
+the candidate changes no state), `rehearsals` (a list of records
+with `rehearsal_id`, `from_version`, `to_version`, optional
+`from_digest` and `to_digest`, `environment`, `completed_at`,
+`duration_seconds`, `outcome` as `success`, `failure`, or
+`partial`, `smoke_checks` as named `passed` records, and
+`data_loss_records`), `evaluated_at` as an ISO 8601 timestamp the
+rehearsal age is judged at, and an optional `thresholds` object
+overriding any `RollbackGateThresholds` field. Any section may be
+omitted, but omitted evidence holds the verdict: that is the
+fail-closed rule working as intended.
+
 Canary config file: a JSON object with `baseline` and `canary`
 sections, each holding `traces` (a `summarize_traces` result) and
 `rag` (an `evaluate_rag_dataset` result), plus an optional
@@ -801,6 +875,15 @@ Requires Python 3.10 or newer. No runtime dependencies.
   re-embedding behind the coverage number; the gate checks the
   fraction, not which documents are missing, and the missing tail
   is rarely random.
+- Rollback gate evidence is a ledger the caller supplies. The gate
+  cannot prove a rehearsal ran where or when the record claims,
+  that smoke checks cover what production needs, or that the state
+  change list names every change the candidate makes; an undeclared
+  schema change reads as no change at all. Rehearse in an
+  environment that resembles production, name the smoke checks an
+  incident would actually run, and set the success floor, restore
+  budget, and rehearsal age limit before looking at the ledger, and
+  do not keep rehearsing until the interval passes and then stop.
 - The readiness checklist is a starting point. Add the items your
   regulated customers require, and keep the required flags honest.
 - An unsigned evidence bundle proves a record was not casually
@@ -817,7 +900,7 @@ If this software helps your work, please cite it:
 @software{fdetoolkit2026,
   author = {Kumbar, Prateek Kumar},
   title = {fde-toolkit: a forward deployed engineer toolkit for GenAI},
-  version = {0.11.0},
+  version = {0.12.0},
   year = {2026},
   url = {https://github.com/prateekkumbar4546/fde-toolkit}
 }

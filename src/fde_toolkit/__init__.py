@@ -45,6 +45,12 @@ Standard library only. Four working parts:
   index checked against the declared dimension and normalization,
   and recall evidence pinned to the index versions judged against
   a regression tolerance.
+- ``rollback_gate``: rollback readiness gate (ready, hold, or not
+  ready) over a rehearsal ledger: target identity and availability,
+  state change reversibility, and rehearsals pinned to the exact
+  candidate and target versions judged on success interval, slowest
+  successful restore against a budget, recency, smoke checks, and
+  data loss.
 - ``templates``: customer discovery to deployment Markdown templates.
 """
 
@@ -85,6 +91,11 @@ from .embedding_gate import (
     evaluate_embedding_promotion,
     format_embedding_gate,
 )
+from .rollback_gate import (
+    RollbackGateThresholds,
+    evaluate_rollback_readiness,
+    format_rollback_readiness,
+)
 from .gate import GateThresholds, evaluate_gate, format_gate
 from .prompt_registry import EvalRun, PromptRegistry, PromptVersion, compare_evals
 from .rag_eval import (
@@ -100,7 +111,7 @@ from .readiness import DEFAULT_CHECKLIST, score_readiness
 from .otel import load_traces_otlp, traces_from_otlp
 from .traces import Trace, load_traces_jsonl, summarize_traces
 
-__version__ = "0.11.0"
+__version__ = "0.12.0"
 
 __all__ = [
     "CanaryThresholds",
@@ -113,6 +124,7 @@ __all__ = [
     "EvalRun",
     "GateThresholds",
     "PromptGateThresholds",
+    "RollbackGateThresholds",
     "PromptRegistry",
     "PromptVersion",
     "RagCase",
@@ -130,6 +142,7 @@ __all__ = [
     "evaluate_gate",
     "evaluate_inference_budget",
     "evaluate_prompt_promotion",
+    "evaluate_rollback_readiness",
     "evaluate_rag_dataset",
     "evaluate_retrieval",
     "format_canary",
@@ -142,6 +155,7 @@ __all__ = [
     "format_prompt_gate",
     "format_prompt_gate_bundle",
     "format_prompt_gate_verification",
+    "format_rollback_readiness",
     "load_traces_jsonl",
     "load_traces_otlp",
     "mean_reciprocal_rank",
