@@ -103,7 +103,7 @@ the target model name promises.
   latency 1209.6 ms, output token ratio mean 0.999988, error
   rate delta 0.0). Synthetic config example under
   `examples/`.
-- New seeded eval, `eval/run_speculative_gate_eval.py`: 41
+- New seeded eval, `eval/run_speculative_gate_eval.py`: 40
   families, 40 synthetic scenarios each, seed 42. A clean
   candidate draft promotes 40/40. A target or tokenizer
   mismatch, a draft trained for another target, a vocabulary
