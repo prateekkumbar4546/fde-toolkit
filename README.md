@@ -35,6 +35,11 @@ promotion gate that decides whether a LoRA style adapter may
 replace the incumbent on the same base model, on scaling and
 size arithmetic, training provenance disjoint from the eval
 cases, serving surface rank, slot, and memory capacity, and
+paired evidence pinned to both versions, a speculative
+decoding promotion gate that decides whether a draft model may
+replace the incumbent draft on the same target model, on
+vocabulary and context agreement, a verification mode that
+preserves the target distribution, acceptance arithmetic, and
 paired evidence pinned to both versions, and the paper trail
 from discovery to handoff.
 
@@ -60,6 +65,7 @@ from discovery to handoff.
 | `tokenizer_gate` | Tokenizer and chat template pinning gate: model identity with a pinned tokenizer revision, tokenizer and chat template digests, vocabulary size, special token ids inside the vocabulary, and stop tokens including the end of sequence id, surface agreement on the whole pairing with a context ceiling and an optional context floor, and a golden probe ledger pinned to the exact model version and environment judged on a Wilson interval for the success rate, the expected and observed golden token digests, observed end of sequence id and vocabulary, probe recency, and verified surface coverage, verdict ready, hold, or not ready |
 | `quantization_gate` | Quantization promotion gate: candidate and baseline agreement on base model, tokenizer, parameter count, and environment, declared size checked against parameter count times bits over eight, compression and peak memory ratios with device headroom, calibration named by digest and disjoint from the eval set, and paired records pinned to both versions judged by interval on quality overall and per slice, latency ratio and p95, output token ratio, and error rate delta, verdict promote, hold, or reject |
 | `adapter_gate` | Adapter promotion gate: candidate and incumbent agreement on base model, tokenizer, base parameter count, and environment, merged candidates refused as checkpoints, rank and alpha scaling arithmetic under standard or rank stabilized scaling with a declared scale check and a scale ceiling, known target modules, declared size checked against trainable parameters times bytes per parameter with a trainable fraction ceiling, training dataset and record ids disjoint from the eval set, serving surfaces checked for base and tokenizer agreement, maximum rank, adapter slots, and resident memory budget after the swap, and paired records pinned to both versions judged by interval on quality overall and per slice, latency ratio and p95, output token ratio, and error rate delta, verdict promote, hold, or reject |
+| `speculative_gate` | Speculative decoding promotion gate: candidate and incumbent agreement on target model, tokenizer, target parameter count, vocabulary, context, and environment, draft trained for the serving target, draft vocabulary equal to the target vocabulary and draft context covering the target context, draft parameter fraction and draft length ceilings, verification mode checked against the sampling mode so unverified output and greedy match under sampling reject, pairing memory arithmetic with a headroom floor, serving surfaces checked for speculative support, maximum draft length, and resident memory after the swap, acceptance counts checked against the speculation arithmetic (accepted at most proposed, proposed at most draft length times steps, output at most accepted plus one per step) with a declared acceptance rate matched to the records, and paired records pinned to both versions judged by interval on acceptance rate, quality overall and per slice, latency ratio against a speedup ceiling and p95, output token ratio, and error rate delta, verdict promote, hold, or reject |
 | `canary` | Canary rollout decision: baseline vs canary trace and RAG signals against guardrail deltas (error rate, p95 latency, cost, faithfulness, recall), verdict promote, hold, or rollback, failing closed to hold on missing or undersized evidence |
 | `templates` | Eight Markdown templates from customer discovery to success review |
 | `synthetic` | Deterministic synthetic data for the demo and tests, labelled synthetic everywhere it appears |
@@ -189,6 +195,13 @@ fde-toolkit quantization-gate examples/synthetic-quantization-gate-config.json
 # paired records in a JSON config
 # (exit code 0 = promote, 2 = hold, 3 = reject)
 fde-toolkit adapter-gate examples/synthetic-adapter-gate-config.json
+
+# Speculative decoding promotion gate: promote, hold, or reject
+# a draft model against the incumbent draft on the same target
+# model from candidate and incumbent identity, serving
+# surfaces, and paired records in a JSON config
+# (exit code 0 = promote, 2 = hold, 3 = reject)
+fde-toolkit speculative-gate examples/synthetic-speculative-gate-config.json
 
 # Templates: list them, or render one into a project folder
 fde-toolkit templates list
@@ -524,6 +537,57 @@ quantization = evaluate_quantization_promotion(
 )
 print(quantization["verdict"], quantization["reasons"])
 
+from fde_toolkit import evaluate_speculative_promotion
+
+speculative = evaluate_speculative_promotion(
+    candidate={"name": "support-draft", "version": "1.1.0",
+               "environment": "production",
+               "target_model_name": "support-model",
+               "target_model_version": "2.0.0",
+               "target_model_digest": target_model_digest,
+               "tokenizer_digest": tokenizer_files_digest,
+               "target_parameter_count": 8_000_000_000,
+               "target_vocab_size": 128256,
+               "target_context_tokens": 131072,
+               "draft_digest": candidate_draft_digest,
+               "draft_parameter_count": 1_000_000_000,
+               "draft_vocab_size": 128256,
+               "draft_context_tokens": 131072,
+               "trained_for_target_digest": target_model_digest,
+               "num_speculative_tokens": 5,
+               "sampling_mode": "sampling",
+               "verification_mode": "rejection_sampling",
+               "declared_acceptance_rate": 0.38,
+               "target_weight_bytes": 16_000_000_000,
+               "draft_weight_bytes": 2_000_000_000,
+               "kv_cache_reserve_bytes": 8_000_000_000,
+               "device_memory_budget_bytes": 32_000_000_000,
+               "measured_at": "2026-12-29T09:00:00Z",
+               "rollback_draft_digest": baseline_draft_digest},
+    baseline={"name": "support-draft", "version": "1.0.0",
+              "environment": "production",
+              "target_model_name": "support-model",
+              "target_model_version": "2.0.0",
+              "target_model_digest": target_model_digest,
+              "tokenizer_digest": tokenizer_files_digest,
+              "target_parameter_count": 8_000_000_000,
+              "target_vocab_size": 128256,
+              "target_context_tokens": 131072,
+              "draft_digest": baseline_draft_digest,
+              "draft_parameter_count": 500_000_000,
+              "draft_vocab_size": 128256,
+              "draft_context_tokens": 131072,
+              "num_speculative_tokens": 4,
+              "draft_weight_bytes": 1_000_000_000},
+    surfaces=serving_surfaces,  # support, draft length, memory
+    # Only records pinned to both versions in production count.
+    records=paired_records,  # same cases under both drafts
+    evaluated_at="2026-12-31T09:00:00Z",
+    thresholds={"required_slices": ["general", "code", "math"],
+                "max_p95_latency_ms": 1500},
+)
+print(speculative["verdict"], speculative["reasons"])
+
 from fde_toolkit import evaluate_canary
 
 decision = evaluate_canary(
@@ -835,6 +899,37 @@ print(decision["verdict"], decision["reasons"])
   rule on seeded synthetic scenarios, including the undeclared
   slice family that promotes as a documented limit. No model
   was quantized and no GPU was measured for that eval.
+- The speculative decoding promotion gate decides whether a
+  draft model may replace the incumbent draft on the same
+  target model, where the inference budget gate only prices a
+  candidate against absolute budgets. A pairing fails in quiet
+  ways: the draft was trained for another target revision, so
+  acceptance collapses; its vocabulary or context does not
+  match the target, so token ids or long requests break the
+  claim; the verification mode does not preserve the target
+  distribution, so the deployment serves draft tokens under
+  the target name; the draft is nearly target sized, so the
+  speedup is spent drafting; or the acceptance rate in the
+  launch note does not match the proposed and accepted counts
+  in the records. The gate checks identity agreement, draft
+  vocabulary and context coverage, draft size and draft length
+  ceilings, verification mode against sampling mode, pairing
+  memory with a headroom floor, and surface support, draft
+  length, and memory after the swap. Acceptance counts must
+  satisfy the speculation arithmetic, and paired records count
+  only when pinned to both versions in the candidate
+  environment, with acceptance rate, quality per slice as well
+  as overall, latency ratio against a speedup ceiling, output
+  length, and error rate judged by interval. Missing, stale,
+  duplicated, or unpinned evidence holds; a measured violation
+  rejects even when other evidence is missing. The gate cannot
+  prove verification actually ran in the stated mode, that
+  acceptance counts were counted the same way on every surface,
+  or that the slices cover production traffic.
+  `eval/run_speculative_gate_eval.py` measures the decision
+  rule on seeded synthetic scenarios, including the undeclared
+  slice family that promotes as a documented limit. No model
+  was served for that eval.
 - Templates leave unfilled `{{placeholders}}` visible. A half-filled
   deployment doc should look half-filled.
 - Evidence bundles make a gate decision auditable after the fact. A
@@ -1186,6 +1281,18 @@ Requires Python 3.10 or newer. No runtime dependencies.
   production, and set the success floor and probe age limit before
   looking at the ledger, and do not keep probing until the
   interval passes and then stop.
+- Speculative gate declarations are only as honest as the
+  systems reporting them. The gate checks the stated
+  verification mode against the sampling mode and the
+  acceptance counts against the speculation arithmetic, but it
+  cannot prove verification ran in that mode, that proposed
+  and accepted tokens were counted the same way on every
+  surface, or that the draft weights are the ones the digest
+  names. Read identity and surface limits from the running
+  configuration, measure acceptance on traffic that resembles
+  production including the longest contexts, and set the
+  speedup ceiling and acceptance floor before looking at the
+  verdict.
 - The readiness checklist is a starting point. Add the items your
   regulated customers require, and keep the required flags honest.
 - An unsigned evidence bundle proves a record was not casually

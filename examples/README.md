@@ -21,4 +21,5 @@ fde-toolkit flag-gate examples/synthetic-flag-gate-config.json
 fde-toolkit tokenizer-gate examples/synthetic-tokenizer-gate-config.json
 fde-toolkit quantization-gate examples/synthetic-quantization-gate-config.json
 fde-toolkit adapter-gate examples/synthetic-adapter-gate-config.json
+fde-toolkit speculative-gate examples/synthetic-speculative-gate-config.json
 ```

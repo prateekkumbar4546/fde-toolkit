@@ -81,6 +81,17 @@ Standard library only. Four working parts:
   surface rank, slot, and memory capacity, and paired quality,
   latency, output length, and error evidence pinned to both
   versions.
+- ``speculative_gate``: speculative decoding promotion gate
+  (promote, hold, or reject) for a draft model replacing the
+  incumbent draft on the same target model: target and tokenizer
+  agreement, draft vocabulary and context coverage, draft size
+  fraction, verification mode that preserves the target
+  distribution, pairing memory headroom, serving surface draft
+  length and memory capacity, and paired records pinned to both
+  versions judged by interval on acceptance rate, quality
+  overall and per slice, latency ratio and p95, output token
+  ratio, and error rate delta, with acceptance counts checked
+  against the speculation arithmetic.
 - ``templates``: customer discovery to deployment Markdown templates.
 """
 
@@ -146,6 +157,11 @@ from .adapter_gate import (
     evaluate_adapter_promotion,
     format_adapter_gate,
 )
+from .speculative_gate import (
+    SpeculativeGateThresholds,
+    evaluate_speculative_promotion,
+    format_speculative_gate,
+)
 from .gate import GateThresholds, evaluate_gate, format_gate
 from .prompt_registry import EvalRun, PromptRegistry, PromptVersion, compare_evals
 from .rag_eval import (
@@ -161,7 +177,7 @@ from .readiness import DEFAULT_CHECKLIST, score_readiness
 from .otel import load_traces_otlp, traces_from_otlp
 from .traces import Trace, load_traces_jsonl, summarize_traces
 
-__version__ = "0.16.0"
+__version__ = "0.17.0"
 
 __all__ = [
     "AdapterGateThresholds",
@@ -179,6 +195,7 @@ __all__ = [
     "GateThresholds",
     "PromptGateThresholds",
     "RollbackGateThresholds",
+    "SpeculativeGateThresholds",
     "PromptRegistry",
     "PromptVersion",
     "RagCase",
@@ -199,6 +216,7 @@ __all__ = [
     "evaluate_inference_budget",
     "evaluate_prompt_promotion",
     "evaluate_rollback_readiness",
+    "evaluate_speculative_promotion",
     "evaluate_tokenizer_pinning",
     "evaluate_quantization_promotion",
     "evaluate_rag_dataset",
@@ -216,6 +234,7 @@ __all__ = [
     "format_prompt_gate_bundle",
     "format_prompt_gate_verification",
     "format_rollback_readiness",
+    "format_speculative_gate",
     "format_tokenizer_pinning",
     "format_quantization_gate",
     "load_traces_jsonl",

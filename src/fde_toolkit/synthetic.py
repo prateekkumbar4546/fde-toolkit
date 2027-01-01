@@ -1005,3 +1005,123 @@ def synthetic_adapter_gate_inputs() -> dict:
             "max_p95_latency_ms": 1500,
         },
     }
+
+
+def synthetic_speculative_gate_inputs() -> dict:
+    """Speculative promotion inputs, invented drafts and records.
+
+    A 1 billion parameter candidate draft at draft length 5
+    replaces a 0.5 billion parameter incumbent draft at draft
+    length 4 for an invented 8 billion parameter target model.
+    Sixty paired synthetic records across three slices show a
+    small quality gain, latency at 72 percent of the incumbent
+    pairing, near-equal output length, no extra errors, and
+    acceptance counts that satisfy the speculation arithmetic:
+    proposed tokens at five per verification step, accepted
+    tokens plus one token per step equal to the output length,
+    and an aggregate acceptance rate near 0.38 matching the
+    declared rate. Vocabulary and context match the target,
+    verification is rejection sampling under sampling, memory
+    fits with headroom, both surfaces support the pairing inside
+    their draft length and memory limits, and the incumbent is
+    the rollback draft, so the demo verdict is promote. Every
+    number is invented; no model was served.
+    """
+    target_digest = _synthetic_digest("support-target-model-2.0.0")
+    tokenizer_digest = _synthetic_digest("support-tokenizer-files")
+    candidate_digest = _synthetic_digest("support-draft-1.1.0")
+    baseline_digest = _synthetic_digest("support-draft-1.0.0")
+    records = []
+    slices = ("general", "code", "math")
+    for index in range(60):
+        baseline_score = 0.80 + ((index * 7) % 13) * 0.008
+        delta = 0.002 + ((index * 5) % 7 - 3) * 0.001
+        baseline_latency = 1200.0 + ((index * 11) % 17) * 30.0
+        steps = 56 + ((index * 3) % 11)
+        accepted = round(steps * (1.75 + ((index * 5) % 7) * 0.05))
+        output_tokens = accepted + steps - (index % 3)
+        records.append({
+            "case_id": f"syn-speculative-{index + 1}",
+            "slice": slices[index % 3],
+            "candidate_version": "1.1.0",
+            "baseline_version": "1.0.0",
+            "environment": "production",
+            "candidate_digest": candidate_digest,
+            "baseline_digest": baseline_digest,
+            "baseline_score": round(baseline_score, 4),
+            "candidate_score": round(baseline_score + delta, 4),
+            "baseline_latency_ms": baseline_latency,
+            "candidate_latency_ms": round(baseline_latency * 0.72, 1),
+            "baseline_output_tokens": output_tokens + (index % 3 - 1),
+            "candidate_output_tokens": output_tokens,
+            "baseline_success": index % 30 != 29,
+            "candidate_success": index % 30 != 29,
+            "proposed_tokens": steps * 5 - (index % 4),
+            "accepted_tokens": accepted,
+            "verification_steps": steps,
+        })
+    identity = {
+        "environment": "production",
+        "target_model_name": "support-model",
+        "target_model_version": "2.0.0",
+        "target_model_digest": target_digest,
+        "tokenizer_digest": tokenizer_digest,
+        "target_parameter_count": 8_000_000_000,
+        "target_vocab_size": 128256,
+        "target_context_tokens": 131072,
+    }
+    return {
+        "candidate": {
+            "name": "support-draft",
+            "version": "1.1.0",
+            **identity,
+            "draft_digest": candidate_digest,
+            "draft_parameter_count": 1_000_000_000,
+            "draft_vocab_size": 128256,
+            "draft_context_tokens": 131072,
+            "trained_for_target_digest": target_digest,
+            "num_speculative_tokens": 5,
+            "sampling_mode": "sampling",
+            "verification_mode": "rejection_sampling",
+            "declared_acceptance_rate": 0.38,
+            "target_weight_bytes": 16_000_000_000,
+            "draft_weight_bytes": 2_000_000_000,
+            "kv_cache_reserve_bytes": 8_000_000_000,
+            "device_memory_budget_bytes": 32_000_000_000,
+            "measured_at": "2026-12-29T09:00:00Z",
+            "rollback_draft_digest": baseline_digest,
+        },
+        "baseline": {
+            "name": "support-draft",
+            "version": "1.0.0",
+            **identity,
+            "draft_digest": baseline_digest,
+            "draft_parameter_count": 500_000_000,
+            "draft_vocab_size": 128256,
+            "draft_context_tokens": 131072,
+            "num_speculative_tokens": 4,
+            "draft_weight_bytes": 1_000_000_000,
+        },
+        "surfaces": [
+            {
+                "name": name,
+                "environment": "production",
+                "target_model_digest": target_digest,
+                "tokenizer_digest": tokenizer_digest,
+                "supports_speculative_decoding": True,
+                "max_speculative_tokens": 8,
+                "resident_draft_digests": [baseline_digest],
+                "resident_bytes": 25_000_000_000,
+                "memory_budget_bytes": 32_000_000_000,
+            }
+            for name in ("support-api", "support-worker")
+        ],
+        "records": records,
+        "evaluated_at": "2026-12-31T09:00:00Z",
+        "thresholds": {
+            "required_environment": "production",
+            "required_slices": ["general", "code", "math"],
+            "required_surfaces": ["support-api", "support-worker"],
+            "max_p95_latency_ms": 1500,
+        },
+    }

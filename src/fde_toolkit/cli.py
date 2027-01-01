@@ -10,8 +10,8 @@ a prompt promotion config JSON file, an SLO burn config JSON file,
 an embedding promotion config JSON file, a rollback readiness
 config JSON file, a flag readiness config JSON file, a tokenizer
 pinning config JSON file, a quantization promotion config JSON
-file, an adapter promotion config JSON file, and the
-Markdown templates.
+file, an adapter promotion config JSON file, a speculative
+decoding promotion config JSON file, and the Markdown templates.
 """
 
 from __future__ import annotations
@@ -69,6 +69,10 @@ from .adapter_gate import (
     evaluate_adapter_promotion,
     format_adapter_gate,
 )
+from .speculative_gate import (
+    evaluate_speculative_promotion,
+    format_speculative_gate,
+)
 from .gate import evaluate_gate, format_gate
 from .prompt_registry import PromptRegistry
 from .rag_eval import RagCase, evaluate_rag_dataset
@@ -92,6 +96,7 @@ from .synthetic import (
     synthetic_tokenizer_gate_inputs,
     synthetic_quantization_gate_inputs,
     synthetic_adapter_gate_inputs,
+    synthetic_speculative_gate_inputs,
     synthetic_registry,
     synthetic_traces,
 )
@@ -152,6 +157,8 @@ def run_demo(as_json: bool = False) -> dict:
         **synthetic_quantization_gate_inputs())
     adapter_gate = evaluate_adapter_promotion(
         **synthetic_adapter_gate_inputs())
+    speculative_gate = evaluate_speculative_promotion(
+        **synthetic_speculative_gate_inputs())
     report = {
         "data_label": SYNTHETIC_LABEL,
         "rag_eval": {
@@ -185,6 +192,7 @@ def run_demo(as_json: bool = False) -> dict:
         "tokenizer_gate": tokenizer_gate,
         "quantization_gate": quantization_gate,
         "adapter_gate": adapter_gate,
+        "speculative_gate": speculative_gate,
         "templates": [row["name"] for row in list_templates()],
     }
     if as_json:
@@ -331,6 +339,18 @@ def run_demo(as_json: bool = False) -> dict:
     print("memory budgets, so it promotes. A rank past a surface")
     print("maximum, training leakage, or a scale the alpha and")
     print("rank do not imply would reject it instead.")
+    print()
+    print("== Speculative decoding gate (synthetic paired records) ==")
+    print(format_speculative_gate(speculative_gate))
+    print("Sixty paired synthetic records put the candidate")
+    print("draft at 72 percent of the incumbent pairing latency")
+    print("with acceptance counts matching the speculation")
+    print("arithmetic, vocabulary and context matching the")
+    print("target, rejection sampling verification, and both")
+    print("surfaces inside their draft length and memory")
+    print("limits, so it promotes. An unverified pairing, a")
+    print("vocabulary mismatch, or acceptance counts that")
+    print("cannot describe the run would reject it instead.")
     print()
     print("== Templates ==")
     for name in report["templates"]:
@@ -766,6 +786,47 @@ def _cmd_adapter_gate(args: argparse.Namespace) -> int:
     return {"promote": 0, "hold": 2, "reject": 3}[report["verdict"]]
 
 
+def _load_speculative_gate_config(path: str) -> dict:
+    config = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(config, dict):
+        raise ValueError(
+            "speculative gate config must be a JSON object")
+    known = {"candidate", "baseline", "surfaces", "records",
+             "evaluated_at", "thresholds", "_label", "data_label"}
+    unknown = sorted(set(config) - known)
+    if unknown:
+        raise ValueError(
+            f"unknown speculative gate config keys: "
+            f"{', '.join(unknown)}")
+    for key in ("candidate", "baseline", "thresholds"):
+        if config.get(key) is not None \
+                and not isinstance(config[key], dict):
+            raise ValueError(
+                f"speculative gate config {key} must be a JSON "
+                "object")
+    for key in ("surfaces", "records"):
+        if config.get(key) is not None \
+                and not isinstance(config[key], list):
+            raise ValueError(
+                f"speculative gate config {key} must be a JSON "
+                "list")
+    return {key: config.get(key) for key in (
+        "candidate", "baseline", "surfaces", "records",
+        "evaluated_at", "thresholds")}
+
+
+def _cmd_speculative_gate(args: argparse.Namespace) -> int:
+    report = evaluate_speculative_promotion(
+        **_load_speculative_gate_config(args.file))
+    if args.json:
+        _print_json(report)
+    else:
+        print(format_speculative_gate(report))
+    # Exit codes let CI tell the three verdicts apart: 0 promote,
+    # 2 hold, 3 reject.
+    return {"promote": 0, "hold": 2, "reject": 3}[report["verdict"]]
+
+
 def _load_shadow_config(path: str) -> dict:
     config = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(config, dict):
@@ -1053,7 +1114,8 @@ def build_parser() -> argparse.ArgumentParser:
             "index promotion gate, a rollback readiness gate, a "
             "flag readiness gate, a tokenizer pinning gate, a "
             "quantization promotion gate, an adapter promotion "
-            "gate, and deployment templates."
+            "gate, a speculative decoding promotion gate, and "
+            "deployment templates."
         ),
     )
     parser.add_argument("--version", action="version", version=__version__)
@@ -1321,6 +1383,22 @@ def build_parser() -> argparse.ArgumentParser:
     )
     adapter_gate.add_argument("--json", action="store_true")
     adapter_gate.set_defaults(func=_cmd_adapter_gate)
+
+    speculative_gate = sub.add_parser(
+        "speculative-gate",
+        help="promote, hold, or reject a draft model against "
+        "the incumbent draft on the same target model from "
+        "candidate and incumbent identity, serving surfaces, "
+        "and paired records in a JSON config "
+        "(exit code 0 = promote, 2 = hold, 3 = reject)",
+    )
+    speculative_gate.add_argument(
+        "file",
+        help="JSON object with candidate, baseline, surfaces, "
+        "records, evaluated_at, and optional thresholds",
+    )
+    speculative_gate.add_argument("--json", action="store_true")
+    speculative_gate.set_defaults(func=_cmd_speculative_gate)
 
     evidence = sub.add_parser(
         "evidence",

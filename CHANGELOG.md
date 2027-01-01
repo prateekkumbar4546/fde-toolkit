@@ -1,5 +1,134 @@
 # Changelog
 
+## 0.17.0 - 2026-12-31
+
+Speculative decoding promotion gate. The quantization gate
+judges a compressed artifact and the adapter gate judges a
+LoRA style adapter, but nothing decided whether a draft model
+may replace the incumbent draft on the same target model. The
+draft may have been trained for a different target revision,
+so acceptance collapses. Its vocabulary may not match the
+target vocabulary, so a proposed token id names a different
+token on each side of verification. Its context may be shorter
+than the target context, so long requests fall back while the
+version string claims the pairing. The verification mode may
+not preserve the target distribution, because unverified draft
+output, or greedy match applied to sampled output, serves
+tokens the target never agreed to. The draft may be nearly
+target sized, the draft length may exceed what a surface was
+started with, target plus draft plus reserved cache may not
+fit the device, and the acceptance rate in a launch note may
+not match the proposed and accepted counts in the records.
+None of these raise an error at load time; the deployment
+just serves slower, or serves a different distribution than
+the target model name promises.
+
+- New `fde_toolkit.speculative_gate` module.
+  `evaluate_speculative_promotion` takes candidate identity,
+  incumbent identity, the serving surfaces that will load the
+  pairing, paired records of the same cases under both drafts,
+  and a stated evaluation time, and returns promote, hold, or
+  reject. Candidate and incumbent must agree on target model
+  name, version, and digest, tokenizer digest, target
+  parameter count, target vocabulary size, target context
+  length, and environment, with different draft digests and
+  different versions; a disagreement rejects. The candidate
+  must name the target digest it was trained for, and it must
+  be the serving target digest.
+- Pairing configuration is checked as arithmetic and as a
+  distribution claim. Draft vocabulary must equal target
+  vocabulary, draft context must cover the target context or
+  a stated required context, the draft parameter fraction of
+  the target must sit under a ceiling (0.25 by default), and
+  the number of speculative tokens per step must sit under a
+  ceiling (16 by default). Sampling mode and verification
+  mode must be named and known; unverified verification
+  rejects, and greedy match verification under sampling
+  rejects because sampled output needs rejection sampling to
+  preserve the target distribution. Target weight bytes plus
+  draft weight bytes plus reserved cache bytes must fit the
+  device memory budget with a headroom fraction to spare
+  (0.05 by default).
+- Every declared serving surface must agree with the
+  candidate on environment, target model digest, and
+  tokenizer digest, must state that it supports speculative
+  decoding, must accept the candidate draft length within its
+  stated maximum, and must hold resident bytes after the swap
+  inside its memory budget. A candidate draft already
+  resident on a surface rejects. Required surfaces can be
+  named, duplicate surface names hold, and omitting the
+  surface list holds.
+- Only paired records pinned to the candidate and incumbent
+  versions in the candidate environment count, with draft
+  digests checked when present; a digest disagreement
+  rejects, and records of another version or environment are
+  reported and hold. Duplicate case ids hold. Acceptance
+  counts must satisfy the speculation arithmetic: accepted
+  at most proposed, proposed at most draft length times
+  verification steps, output at most accepted plus one bonus
+  or correction token per step, and steps at most output; a
+  record breaking any of these rejects. The per record
+  acceptance rate interval must clear a floor (0.30 by
+  default), and a declared acceptance rate must match the
+  aggregate rate in the records within a tolerance (0.05 by
+  default). Quality is judged by a confidence interval on
+  the paired score difference against a non-inferiority
+  margin (0.01 by default), overall and per slice (0.02 by
+  default); a slice thinner than the slice minimum holds
+  rather than passing unjudged, and required slices can be
+  named. The latency ratio interval must sit at or below a
+  speedup ceiling (0.98 by default, since a draft swap that
+  does not speed serving up has no reason to promote) with an
+  optional absolute p95 budget, the output token ratio
+  interval must sit inside a band (0.9 to 1.1 by default),
+  and the error rate delta interval must sit at or below its
+  margin. The measurement must sit inside a maximum age (30
+  days by default); stale or future dated evidence holds.
+  The recorded rollback draft must be the incumbent draft. A
+  measured reject still reports when other evidence is
+  missing, with every hold named next to it. The gate cannot
+  prove verification actually ran in the stated mode, that
+  acceptance counts were counted the same way on every
+  surface, or that the slices cover production traffic, and
+  the module docs say so.
+- CLI: `fde-toolkit speculative-gate <config.json>` reading
+  candidate, baseline, surfaces, records, evaluated_at, and
+  optional thresholds; exit code 0 means promote, 2 means
+  hold, 3 means reject. The demo now includes the gate over
+  synthetic paired records, where it reads promote (60 pinned
+  records, draft parameter fraction 0.125, aggregate
+  acceptance rate 0.381353, mean tokens per verification
+  step 2.880952, memory headroom fraction 0.1875, quality
+  delta mean 0.00195, latency ratio mean 0.72, candidate p95
+  latency 1209.6 ms, output token ratio mean 0.999988, error
+  rate delta 0.0). Synthetic config example under
+  `examples/`.
+- New seeded eval, `eval/run_speculative_gate_eval.py`: 41
+  families, 40 synthetic scenarios each, seed 42. A clean
+  candidate draft promotes 40/40. A target or tokenizer
+  mismatch, a draft trained for another target, a vocabulary
+  or context mismatch, a draft too large for the target, a
+  draft length past its ceiling, unverified verification,
+  greedy match under sampling, memory past the budget or its
+  headroom floor, a surface without support, draft length
+  room, or memory room, acceptance counts that cannot
+  describe the run, a declared acceptance rate the records do
+  not support, low acceptance, a quality or slice collapse,
+  no speedup, an output length or error rate regression, a
+  rollback draft that is not the incumbent, a record digest
+  mismatch, and an unverified pairing next to a missing
+  trained-for digest reject 40/40 each. A missing trained-for
+  digest, an unknown verification mode, missing surfaces, a
+  quality interval straddling the margin, thin or unpinned
+  records, duplicate case ids, a missing required slice, a
+  stale measurement, and a missing rollback record hold
+  40/40 each. An undeclared slice promotes 40/40, pinning the
+  documented limit. Synthetic templates only; counts describe
+  the decision rule, not real drafts. No model was served for
+  this eval, and no family here can measure whether the
+  scores mean anything or verification ran in the stated
+  mode.
+
 ## 0.16.0 - 2026-12-31
 
 Adapter promotion gate. The checkpoint gate judges a fine-tuned
