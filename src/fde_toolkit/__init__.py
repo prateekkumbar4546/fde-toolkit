@@ -92,6 +92,19 @@ Standard library only. Four working parts:
   overall and per slice, latency ratio and p95, output token
   ratio, and error rate delta, with acceptance counts checked
   against the speculation arithmetic.
+- ``prompt_cache_gate``: prompt cache promotion gate (promote,
+  hold, or reject) for a cached prefix configuration replacing
+  the incumbent on the same model: model and tokenizer agreement,
+  minimum cacheable length, block alignment tail, time to live
+  and isolation against multi tenant sharing, pricing break even
+  reads per write, serving surface prefix length, time to live,
+  and cache capacity, and paired records pinned to both versions
+  judged by interval on cache hit rate, input cost savings,
+  quality overall and per slice, latency ratio and p95, output
+  token ratio, and error rate delta, with token accounting
+  checked against the block aligned cacheable prefix, the cache
+  namespace, entry age, and cost recomputed from the stated
+  prices.
 - ``templates``: customer discovery to deployment Markdown templates.
 """
 
@@ -162,6 +175,11 @@ from .speculative_gate import (
     evaluate_speculative_promotion,
     format_speculative_gate,
 )
+from .prompt_cache_gate import (
+    PromptCacheGateThresholds,
+    evaluate_prompt_cache_promotion,
+    format_prompt_cache_gate,
+)
 from .gate import GateThresholds, evaluate_gate, format_gate
 from .prompt_registry import EvalRun, PromptRegistry, PromptVersion, compare_evals
 from .rag_eval import (
@@ -177,7 +195,7 @@ from .readiness import DEFAULT_CHECKLIST, score_readiness
 from .otel import load_traces_otlp, traces_from_otlp
 from .traces import Trace, load_traces_jsonl, summarize_traces
 
-__version__ = "0.17.0"
+__version__ = "0.18.0"
 
 __all__ = [
     "AdapterGateThresholds",
@@ -196,6 +214,7 @@ __all__ = [
     "PromptGateThresholds",
     "RollbackGateThresholds",
     "SpeculativeGateThresholds",
+    "PromptCacheGateThresholds",
     "PromptRegistry",
     "PromptVersion",
     "RagCase",
@@ -214,6 +233,7 @@ __all__ = [
     "evaluate_flag_readiness",
     "evaluate_gate",
     "evaluate_inference_budget",
+    "evaluate_prompt_cache_promotion",
     "evaluate_prompt_promotion",
     "evaluate_rollback_readiness",
     "evaluate_speculative_promotion",
@@ -230,6 +250,7 @@ __all__ = [
     "format_flag_readiness",
     "format_gate",
     "format_inference_budget",
+    "format_prompt_cache_gate",
     "format_prompt_gate",
     "format_prompt_gate_bundle",
     "format_prompt_gate_verification",

@@ -1125,3 +1125,131 @@ def synthetic_speculative_gate_inputs() -> dict:
             "max_p95_latency_ms": 1500,
         },
     }
+
+
+def synthetic_prompt_cache_gate_inputs() -> dict:
+    """Prompt cache promotion inputs, invented prefix and records.
+
+    A 3328 token candidate stable prefix in 256 token blocks
+    replaces a 1024 token incumbent prefix for an invented model.
+    Sixty paired synthetic records across three slices read 3072
+    or 3328 cached tokens of a 3328 token cacheable prefix, so
+    the aggregate hit rate sits near 0.77 and matches the declared
+    rate, input cost recomputed at the stated prices saves about
+    two thirds against the incumbent, latency sits at 80 percent
+    of the incumbent, quality and output length are near equal,
+    every read names the candidate namespace with an entry age
+    inside the one hour time to live, both surfaces support the
+    prefix inside their length, time to live, and capacity
+    limits, and the incumbent is the rollback prefix, so the demo
+    verdict is promote. Every number is invented; no model was
+    served and no cache was read.
+    """
+    model_digest = _synthetic_digest("support-model-2.0.0")
+    tokenizer_digest = _synthetic_digest("support-tokenizer-files")
+    candidate_digest = _synthetic_digest("support-prefix-1.1.0")
+    baseline_digest = _synthetic_digest("support-prefix-1.0.0")
+    records = []
+    slices = ("general", "code", "math")
+    for index in range(60):
+        baseline_score = 0.80 + ((index * 7) % 13) * 0.008
+        delta = 0.001 + ((index * 5) % 7 - 3) * 0.001
+        baseline_latency = 1200.0 + ((index * 11) % 17) * 30.0
+        cacheable = 3328
+        cached = 3328 if index % 4 == 3 else 3072
+        prompt_tokens = cacheable + 512 + ((index * 37) % 9) * 64
+        uncached = prompt_tokens - cached
+        write = 256 if index % 10 == 0 else 0
+        output_tokens = 180 + ((index * 13) % 11) * 8
+        candidate_cost = (
+            cached * 0.3 + write * 3.75
+            + (uncached - write) * 3.0) / 1_000_000
+        records.append({
+            "case_id": f"syn-prompt-cache-{index + 1}",
+            "slice": slices[index % 3],
+            "candidate_version": "1.1.0",
+            "baseline_version": "1.0.0",
+            "environment": "production",
+            "candidate_digest": candidate_digest,
+            "baseline_digest": baseline_digest,
+            "baseline_score": round(baseline_score, 4),
+            "candidate_score": round(baseline_score + delta, 4),
+            "baseline_latency_ms": baseline_latency,
+            "candidate_latency_ms": round(baseline_latency * 0.8, 1),
+            "baseline_output_tokens": output_tokens + (index % 3 - 1),
+            "candidate_output_tokens": output_tokens,
+            "baseline_success": index % 30 != 29,
+            "candidate_success": index % 30 != 29,
+            "prompt_tokens": prompt_tokens,
+            "cacheable_prefix_tokens": cacheable,
+            "cached_tokens": cached,
+            "cache_write_tokens": write,
+            "uncached_input_tokens": uncached,
+            "prefix_digest": candidate_digest,
+            "cache_namespace": "support-production",
+            "prefix_age_seconds": 300 + (index % 12) * 180,
+            "baseline_input_cost_usd": round(
+                prompt_tokens * 3.0 / 1_000_000, 8),
+            "candidate_input_cost_usd": round(candidate_cost, 8),
+        })
+    identity = {
+        "environment": "production",
+        "model_name": "support-model",
+        "model_version": "2.0.0",
+        "model_digest": model_digest,
+        "tokenizer_digest": tokenizer_digest,
+    }
+    return {
+        "candidate": {
+            "name": "support-prefix",
+            "version": "1.1.0",
+            **identity,
+            "prefix_digest": candidate_digest,
+            "prefix_tokens": 3328,
+            "block_size_tokens": 256,
+            "min_cacheable_prefix_tokens": 1024,
+            "ttl_seconds": 3600,
+            "cache_namespace": "support-production",
+            "cache_isolation": "namespace",
+            "multi_tenant": True,
+            "input_price_per_1m": 3.0,
+            "cached_input_price_per_1m": 0.3,
+            "cache_write_price_per_1m": 3.75,
+            "expected_reads_per_write": 20,
+            "declared_cache_hit_rate": 0.77,
+            "measured_at": "2026-12-30T09:00:00Z",
+            "rollback_prefix_digest": baseline_digest,
+        },
+        "baseline": {
+            "name": "support-prefix",
+            "version": "1.0.0",
+            **identity,
+            "prefix_digest": baseline_digest,
+            "prefix_tokens": 1024,
+            "block_size_tokens": 256,
+            "ttl_seconds": 1800,
+        },
+        "surfaces": [
+            {
+                "name": name,
+                "environment": "production",
+                "model_digest": model_digest,
+                "tokenizer_digest": tokenizer_digest,
+                "supports_prompt_caching": True,
+                "max_prefix_tokens": 8192,
+                "max_ttl_seconds": 7200,
+                "resident_prefix_digests": [baseline_digest],
+                "resident_cache_tokens": 50_000,
+                "cache_capacity_tokens": 200_000,
+            }
+            for name in ("support-api", "support-worker")
+        ],
+        "records": records,
+        "evaluated_at": "2027-01-01T09:00:00Z",
+        "thresholds": {
+            "required_environment": "production",
+            "required_slices": ["general", "code", "math"],
+            "required_surfaces": ["support-api", "support-worker"],
+            "max_p95_latency_ms": 1500,
+        },
+    }

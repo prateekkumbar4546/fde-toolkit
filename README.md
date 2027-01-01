@@ -40,8 +40,13 @@ decoding promotion gate that decides whether a draft model may
 replace the incumbent draft on the same target model, on
 vocabulary and context agreement, a verification mode that
 preserves the target distribution, acceptance arithmetic, and
-paired evidence pinned to both versions, and the paper trail
-from discovery to handoff.
+paired evidence pinned to both versions, a prompt cache
+promotion gate that decides whether a cached prefix
+configuration may replace the incumbent on the same model, on
+minimum cacheable length, block alignment, time to live,
+tenant isolation, pricing break even, and token accounting
+recomputed from the records, and the paper trail from
+discovery to handoff.
 
 ## What is inside
 
@@ -66,6 +71,7 @@ from discovery to handoff.
 | `quantization_gate` | Quantization promotion gate: candidate and baseline agreement on base model, tokenizer, parameter count, and environment, declared size checked against parameter count times bits over eight, compression and peak memory ratios with device headroom, calibration named by digest and disjoint from the eval set, and paired records pinned to both versions judged by interval on quality overall and per slice, latency ratio and p95, output token ratio, and error rate delta, verdict promote, hold, or reject |
 | `adapter_gate` | Adapter promotion gate: candidate and incumbent agreement on base model, tokenizer, base parameter count, and environment, merged candidates refused as checkpoints, rank and alpha scaling arithmetic under standard or rank stabilized scaling with a declared scale check and a scale ceiling, known target modules, declared size checked against trainable parameters times bytes per parameter with a trainable fraction ceiling, training dataset and record ids disjoint from the eval set, serving surfaces checked for base and tokenizer agreement, maximum rank, adapter slots, and resident memory budget after the swap, and paired records pinned to both versions judged by interval on quality overall and per slice, latency ratio and p95, output token ratio, and error rate delta, verdict promote, hold, or reject |
 | `speculative_gate` | Speculative decoding promotion gate: candidate and incumbent agreement on target model, tokenizer, target parameter count, vocabulary, context, and environment, draft trained for the serving target, draft vocabulary equal to the target vocabulary and draft context covering the target context, draft parameter fraction and draft length ceilings, verification mode checked against the sampling mode so unverified output and greedy match under sampling reject, pairing memory arithmetic with a headroom floor, serving surfaces checked for speculative support, maximum draft length, and resident memory after the swap, acceptance counts checked against the speculation arithmetic (accepted at most proposed, proposed at most draft length times steps, output at most accepted plus one per step) with a declared acceptance rate matched to the records, and paired records pinned to both versions judged by interval on acceptance rate, quality overall and per slice, latency ratio against a speedup ceiling and p95, output token ratio, and error rate delta, verdict promote, hold, or reject |
+| `prompt_cache_gate` | Prompt cache promotion gate: candidate and incumbent agreement on model, tokenizer, and environment, stable prefix at or past the minimum cacheable length with the unaligned block tail under a ceiling, time to live under a ceiling, shared cache refused in a multi tenant deployment, cached price below the full input price with expected reads per write clearing the pricing break even, serving surfaces checked for prompt caching support, maximum prefix length, time to live room, and cache capacity after adding the prefix, token accounting checked per record (cached plus uncached equals prompt, write at most uncached, cached at most the block aligned cacheable prefix, no cached reads below the minimum cacheable length, reads only from the candidate namespace with entry age inside the time to live, declared cost matched to cost recomputed at the stated prices, declared hit rate matched to the aggregate), and paired records pinned to both versions judged by interval on cache hit rate, input cost savings fraction, quality overall and per slice, latency ratio and p95, output token ratio, and error rate delta, verdict promote, hold, or reject |
 | `canary` | Canary rollout decision: baseline vs canary trace and RAG signals against guardrail deltas (error rate, p95 latency, cost, faithfulness, recall), verdict promote, hold, or rollback, failing closed to hold on missing or undersized evidence |
 | `templates` | Eight Markdown templates from customer discovery to success review |
 | `synthetic` | Deterministic synthetic data for the demo and tests, labelled synthetic everywhere it appears |
@@ -202,6 +208,13 @@ fde-toolkit adapter-gate examples/synthetic-adapter-gate-config.json
 # surfaces, and paired records in a JSON config
 # (exit code 0 = promote, 2 = hold, 3 = reject)
 fde-toolkit speculative-gate examples/synthetic-speculative-gate-config.json
+
+# Prompt cache promotion gate: promote, hold, or reject a
+# cached prefix configuration against the incumbent on the
+# same model from candidate and incumbent identity, serving
+# surfaces, and paired records in a JSON config
+# (exit code 0 = promote, 2 = hold, 3 = reject)
+fde-toolkit prompt-cache-gate examples/synthetic-prompt-cache-gate-config.json
 
 # Templates: list them, or render one into a project folder
 fde-toolkit templates list
@@ -588,6 +601,47 @@ speculative = evaluate_speculative_promotion(
 )
 print(speculative["verdict"], speculative["reasons"])
 
+from fde_toolkit import evaluate_prompt_cache_promotion
+
+prompt_cache = evaluate_prompt_cache_promotion(
+    candidate={"name": "support-prefix", "version": "1.1.0",
+               "environment": "production",
+               "model_name": "support-model",
+               "model_version": "2.0.0",
+               "model_digest": model_digest,
+               "tokenizer_digest": tokenizer_files_digest,
+               "prefix_digest": candidate_prefix_digest,
+               "prefix_tokens": 3328, "block_size_tokens": 256,
+               "min_cacheable_prefix_tokens": 1024,
+               "ttl_seconds": 3600,
+               "cache_namespace": "support-production",
+               "cache_isolation": "namespace",
+               "multi_tenant": True,
+               "input_price_per_1m": 3.0,
+               "cached_input_price_per_1m": 0.3,
+               "cache_write_price_per_1m": 3.75,
+               "expected_reads_per_write": 20,
+               "declared_cache_hit_rate": 0.77,
+               "measured_at": "2026-12-30T09:00:00Z",
+               "rollback_prefix_digest": baseline_prefix_digest},
+    baseline={"name": "support-prefix", "version": "1.0.0",
+              "environment": "production",
+              "model_name": "support-model",
+              "model_version": "2.0.0",
+              "model_digest": model_digest,
+              "tokenizer_digest": tokenizer_files_digest,
+              "prefix_digest": baseline_prefix_digest,
+              "prefix_tokens": 1024, "block_size_tokens": 256,
+              "ttl_seconds": 1800},
+    surfaces=serving_surfaces,  # support, prefix, ttl, capacity
+    # Only records pinned to both versions in production count.
+    records=paired_records,  # token accounting, namespace, age
+    evaluated_at="2027-01-01T09:00:00Z",
+    thresholds={"required_slices": ["general", "code", "math"],
+                "max_p95_latency_ms": 1500},
+)
+print(prompt_cache["verdict"], prompt_cache["reasons"])
+
 from fde_toolkit import evaluate_canary
 
 decision = evaluate_canary(
@@ -930,6 +984,41 @@ print(decision["verdict"], decision["reasons"])
   rule on seeded synthetic scenarios, including the undeclared
   slice family that promotes as a documented limit. No model
   was served for that eval.
+- The prompt cache promotion gate decides whether a cached
+  prefix configuration may replace the incumbent on the same
+  model, where the inference budget gate only prices a
+  candidate against absolute budgets. A cache configuration
+  fails in quiet ways: the stable prefix sits below the
+  minimum cacheable length, so nothing is ever stored; the
+  breakpoint leaves an unaligned tail that is recomputed on
+  every request; the time to live outlasts what surfaces keep,
+  so reuse is claimed for expired entries; the cache is shared
+  across tenants, so one tenant prefix can be read back by
+  another; the write price is never repaid because the prefix
+  is read too few times; or the hit rate and savings in a
+  launch note do not match the token counts, because cached
+  tokens cannot exceed the block aligned cacheable prefix and
+  billed cost is arithmetic over cached, written, and uncached
+  tokens at the stated prices. The gate checks identity
+  agreement, cacheable length, block alignment, time to live,
+  isolation, pricing break even, and surface support, prefix
+  length, time to live, and capacity. Token accounting must
+  satisfy the cache arithmetic, reads must name the candidate
+  namespace with an entry age inside the time to live, and
+  paired records count only when pinned to both versions in
+  the candidate environment, with hit rate, cost savings,
+  quality per slice as well as overall, latency ratio against
+  a speedup ceiling, output length, and error rate judged by
+  interval. Missing, stale, duplicated, or unpinned evidence
+  holds; a measured violation rejects even when other evidence
+  is missing. The gate cannot prove the cached state came from
+  the prefix its digest names, that the namespace was enforced
+  by the serving stack rather than merely recorded, or that
+  the slices cover production traffic.
+  `eval/run_prompt_cache_gate_eval.py` measures the decision
+  rule on seeded synthetic scenarios, including the undeclared
+  slice family that promotes as a documented limit. No model
+  was served and no cache was read for that eval.
 - Templates leave unfilled `{{placeholders}}` visible. A half-filled
   deployment doc should look half-filled.
 - Evidence bundles make a gate decision auditable after the fact. A

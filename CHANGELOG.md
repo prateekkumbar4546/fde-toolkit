@@ -1,5 +1,139 @@
 # Changelog
 
+## 0.18.0 - 2027-01-01
+
+Prompt cache promotion gate. The speculative gate judges a
+draft model pairing and the inference budget gate prices a
+candidate against absolute budgets, but nothing decided
+whether a cached prefix configuration may replace the
+incumbent configuration on the same model. The stable prefix
+may sit below the minimum cacheable length, so nothing is ever
+stored while the configuration claims a hit rate. The
+breakpoint may leave a long unaligned tail, and reuse is block
+granular, so the tail is recomputed on every request. The time
+to live may outlast what a serving surface keeps, so reuse is
+claimed for entries that expired. The cache may be shared
+across tenants, so one tenant prefix can be read back by
+another. The write price may never be repaid, because a prefix
+written once and read once costs more than no cache at all.
+And the hit rate and savings in a launch note may not match
+the token counts in the records, because cached tokens cannot
+exceed the block aligned part of the cacheable prefix, and
+billed cost is arithmetic over cached, written, and uncached
+tokens at the stated prices. None of these raise an error at
+load time; the deployment just pays full price, or serves
+state that belongs to another tenant or another model
+revision.
+
+- New `fde_toolkit.prompt_cache_gate` module.
+  `evaluate_prompt_cache_promotion` takes candidate identity,
+  incumbent identity, the serving surfaces that will hold the
+  cache, paired records of the same cases under both
+  configurations, and a stated evaluation time, and returns
+  promote, hold, or reject. Candidate and incumbent must agree
+  on model name, version, and digest, tokenizer digest, and
+  environment, with different prefix digests and different
+  versions; a disagreement rejects.
+- Cache configuration is checked as arithmetic and as an
+  isolation claim. The stable prefix must reach the minimum
+  cacheable length, the unaligned tail past the last whole
+  block must sit under a ceiling (0.05 of the prefix by
+  default), and the time to live must sit under a ceiling (one
+  day by default). The isolation mode must be named and known;
+  a shared cache in a multi tenant deployment rejects. The
+  cached input price must sit below the full input price, and
+  when writing costs more than plain input, the expected reads
+  per write must clear the break even read count implied by
+  the three prices.
+- Every declared serving surface must agree with the
+  candidate on environment, model digest, and tokenizer
+  digest, must state that it supports prompt caching, must
+  accept the candidate prefix length within its stated
+  maximum, must keep entries at least as long as the candidate
+  time to live, and must hold resident cache tokens plus the
+  candidate prefix inside its cache capacity. A candidate
+  prefix already resident on a surface rejects. Required
+  surfaces can be named, duplicate surface names hold, and
+  omitting the surface list holds.
+- Only paired records pinned to the candidate and incumbent
+  versions in the candidate environment count, with prefix
+  digests checked when present; a digest disagreement rejects,
+  and records of another version or environment are reported
+  and hold. Duplicate case ids hold. Token accounting must
+  satisfy the cache arithmetic: cached plus uncached equals
+  prompt tokens, cache write tokens at most the uncached
+  tokens, cacheable prefix at most the prompt, cached tokens
+  at most the block aligned part of the cacheable prefix, and
+  no cached reads from a prefix below the minimum cacheable
+  length; a record breaking any of these rejects. A record
+  reading cached tokens must name the candidate cache
+  namespace and an entry age inside the time to live; another
+  namespace or an expired entry rejects, and a missing
+  namespace or age holds. The declared candidate input cost
+  must match the cost recomputed from the token counts at the
+  stated prices within a tolerance (0.02 of the recomputed
+  cost by default), and a declared hit rate must match the
+  aggregate cached share of prompt tokens within a tolerance
+  (0.05 by default). The per record cache hit rate interval
+  must clear a floor (0.30 by default) and the per record
+  input cost savings fraction interval must clear a floor
+  (0.10 by default). Quality is judged by a confidence
+  interval on the paired score difference against a
+  non-inferiority margin (0.01 by default), overall and per
+  slice (0.02 by default); a slice thinner than the slice
+  minimum holds rather than passing unjudged, and required
+  slices can be named. The latency ratio interval must sit at
+  or below a speedup ceiling (0.98 by default) with an
+  optional absolute p95 budget, the output token ratio
+  interval must sit inside a band (0.9 to 1.1 by default), and
+  the error rate delta interval must sit at or below its
+  margin. The measurement must sit inside a maximum age (30
+  days by default); stale or future dated evidence holds. The
+  recorded rollback prefix must be the incumbent prefix. A
+  measured reject still reports when other evidence is
+  missing, with every hold named next to it. The gate cannot
+  prove the cached state came from the prefix its digest
+  names, that the namespace was enforced by the serving stack
+  rather than merely recorded, or that the slices cover
+  production traffic, and the module docs say so.
+- CLI: `fde-toolkit prompt-cache-gate <config.json>` reading
+  candidate, baseline, surfaces, records, evaluated_at, and
+  optional thresholds; exit code 0 means promote, 2 means
+  hold, 3 means reject. The demo now includes the gate over
+  synthetic paired records, where it reads promote (60 pinned
+  records, aggregate cache hit rate 0.767424, hit rate mean
+  0.768607, input cost savings fraction mean 0.690145, break
+  even reads per write 0.277778, unaligned fraction 0.0,
+  quality delta mean 0.00095, latency ratio mean 0.8,
+  candidate p95 latency 1344.0 ms, output token ratio mean
+  1.000023, error rate delta 0.0). Synthetic config example
+  under `examples/`.
+- New seeded eval, `eval/run_prompt_cache_gate_eval.py`: 41
+  families, 40 synthetic scenarios each, seed 42. A clean
+  candidate prefix promotes 40/40. A model or tokenizer
+  mismatch, a prefix below the minimum cacheable length, an
+  unaligned tail past its ceiling, a time to live past its
+  ceiling, a shared cache in a multi tenant deployment, a
+  cached price that saves nothing, expected reads below the
+  pricing break even, a surface without support, prefix room,
+  time to live room, or cache capacity, token accounting that
+  cannot describe the request, cached tokens past the block
+  aligned prefix or below the minimum cacheable length, a read
+  from another namespace, an expired entry read, a declared
+  cost or hit rate the records do not support, low hit rate,
+  no cost savings, a quality or slice collapse, no speedup, an
+  output length or error rate regression, a rollback prefix
+  that is not the incumbent, a record digest mismatch, and a
+  shared cache next to a missing namespace reject 40/40 each.
+  A missing namespace, an unknown isolation mode, missing
+  surfaces, a quality interval straddling its margin, thin,
+  unpinned, or duplicated records, a missing required slice, a
+  stale measurement, and a missing rollback hold 40/40 each. An
+  undeclared slice promotes 40/40 as a documented limit.
+  Synthetic templates only; no model was served and no cache
+  was read.
+- 51 new unit tests; the full suite is 846 tests.
+
 ## 0.17.0 - 2026-12-31
 
 Speculative decoding promotion gate. The quantization gate
