@@ -1,5 +1,127 @@
 # Changelog
 
+## 0.21.0 - 2027-01-02
+
+Mixture of experts routing promotion gate. The scheduler gate
+judges how requests are batched and the calibration gate judges
+the number attached to an answer, but nothing decided whether
+a routing configuration may replace the incumbent routing on
+the same sparse model. One hot expert can saturate its
+capacity and drop tokens past the cap, so answers lose the
+expert computation they were routed to while latency improves
+because dropped tokens do less work. A few experts can take
+nearly every token while the rest sit resident in memory and
+unused. The declared expert capacity may not match the
+capacity factor arithmetic, so the drop rate in production is
+not the one the launch note priced. Router weights left
+unnormalized above top k one let the expert contribution
+scale drift, and an expert parallel degree that does not
+divide the expert count makes the placement the memory
+estimate assumed unbuildable. None of these raise an error at
+load time; the model serves and quality leaks in a way
+averages hide.
+
+- New `fde_toolkit.routing_gate` module.
+  `evaluate_routing_promotion` takes candidate identity,
+  incumbent identity, the serving surfaces that will run the
+  configuration, paired batch records of the same measured
+  batches under both configurations with candidate expert
+  assignment counts, dropped assignments, and quality,
+  latency, output length, and success per side, and a stated
+  evaluation time, and returns promote, hold, or reject.
+  Candidate and incumbent must agree on model name, version,
+  and digest, tokenizer digest, environment, and architecture
+  (expert count, shared expert count, parameters per expert,
+  hidden size), with different configuration digests and
+  different versions; a disagreement rejects.
+- Routing shape is checked before any record is read. Top k
+  must sit below the expert count, so a candidate selecting
+  every expert rejects as a dense model paying sparse
+  bookkeeping, and the active expert fraction must clear a
+  ceiling (0.25 by default). The scoring function must be
+  known (softmax, sigmoid) and router weights must be
+  normalized when top k is above one. Group limited routing
+  must name a group count dividing the expert count and a
+  groups per token count inside it. A load balancing method
+  must be declared: an auxiliary loss coefficient inside
+  bounds (0.0001 to 0.1 by default) or an aux free bias
+  update rate inside bounds (at most 0.01 by default); no
+  balancing rejects.
+- Capacity and parameter arithmetic must recompute. The
+  capacity factor must sit inside a band floored at one, so
+  capacity never plans to drop tokens at perfectly balanced
+  load, and capped at 2.5 by default, with the implied
+  padding fraction under its ceiling. The declared expert
+  capacity at the declared reference batch size must equal
+  the ceiling of capacity factor times top k times reference
+  tokens over expert count. Declared total expert parameters,
+  active parameters per token, active expert fraction, and
+  dispatch plus combine payload bytes per token (two ways
+  times top k times hidden size times bytes per parameter,
+  an upper bound assuming every assignment crosses a device
+  boundary) must likewise match the declared architecture,
+  and the payload must clear its ceiling.
+- Every declared serving surface must agree with the
+  candidate on environment, model digest, and tokenizer
+  digest, must support the candidate scoring function and
+  top k, and must place experts at an expert parallel degree
+  dividing the expert count. Per device expert bytes,
+  counting shared experts as replicated on every device,
+  plus resident non expert bytes must fit device memory
+  inside a headroom fraction (0.95 by default). A candidate
+  configuration already resident on a surface rejects.
+  Required surfaces can be named, duplicate surface names
+  hold, and omitting the surface list holds.
+- Only paired batch records pinned to the candidate and
+  incumbent versions in the candidate environment count, with
+  configuration digests checked when present; a digest
+  disagreement rejects, and records of another version or
+  environment are reported and hold. Duplicate case ids
+  hold. Each record must account for every assignment:
+  accepted expert counts plus dropped assignments must equal
+  tokens times top k, no expert may accept past the capacity
+  the declared factor implies for that batch size, and
+  dropped assignments with no expert at capacity reject as
+  unexplained under a uniform per expert cap.
+- Routing quality is judged from the records and the
+  declared numbers must recompute from them within a
+  tolerance: dropped assignment fraction (0.01 ceiling by
+  default), load imbalance ratio in aggregate (1.5) and in
+  the worst batch (1.75), normalized assignment entropy
+  (0.95 floor), and dead expert fraction (0.05 ceiling).
+- Paired outcomes are judged by interval: quality overall
+  and per slice against non-inferiority margins, latency
+  ratio and optional p95 latency, output token ratio inside
+  a band, and error rate delta, so latency bought by
+  dropping tokens or a collapsing slice does not promote.
+  The measurement must sit inside a maximum age and the
+  recorded rollback configuration must be the incumbent.
+- The gate fails closed to hold on missing, duplicated,
+  malformed, or undersized evidence, and a measured reject
+  still reports next to holds. It cannot prove the
+  assignment counts came from the declared router, that
+  every layer routes like the aggregate counts, or that the
+  measured batches cover production traffic, and capacity is
+  checked as a uniform per expert cap.
+- CLI: `fde-toolkit routing-gate <config>` with exit codes
+  0 promote, 2 hold, 3 reject, plus `--json`. The demo runs
+  the gate on synthetic inputs and promotes. A synthetic
+  example config ships under `examples/`.
+- Tests: 63 new tests covering the clean promote, identity
+  and architecture agreement, routing shape, balancing,
+  capacity and parameter arithmetic, surfaces and placement,
+  assignment accounting, dropped and dead and hot experts,
+  declared recomputation, slice collapse, latency, output
+  length, and error rate, and the hold paths.
+- Eval: `eval/run_routing_gate_eval.py` runs 45 seeded
+  synthetic families at 20 scenarios each, 900 scenarios in
+  total, all as expected: clean near misses promote with no
+  false positives, measured violations reject, thin or
+  missing evidence holds, precedence and the undeclared
+  slice documented limit are pinned. All data is synthetic;
+  no model was served and no token was routed, so the counts
+  describe the decision rule, not real routing quality.
+
 ## 0.20.0 - 2027-01-01
 
 Confidence calibration promotion gate. The scheduler gate

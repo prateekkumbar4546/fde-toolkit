@@ -60,8 +60,18 @@ declared calibration numbers recomputed from the paired
 records at the declared bin count, expected calibration error
 judged by a deterministic paired bootstrap interval, per slice
 calibration, skill against the base rate, selective coverage,
-and high confidence error rate, and the paper trail from
-discovery to handoff.
+and high confidence error rate, a mixture of experts routing
+promotion gate that decides whether a routing configuration
+may replace the incumbent on the same sparse model, on top k
+and active expert fraction, scoring function and router weight
+normalization, group limited routing, load balancing, capacity
+factor and padding, declared capacity, parameter counts, and
+dispatch combine payload recomputed from the declared
+architecture, expert parallel placement and per device memory,
+assignment accounting against tokens times top k and the per
+expert capacity, dropped fraction, load imbalance, assignment
+entropy, and dead experts, and the paper trail from discovery
+to handoff.
 
 ## What is inside
 
@@ -90,6 +100,7 @@ discovery to handoff.
 | `scheduler_gate` | Continuous batching scheduler promotion gate: candidate and incumbent agreement on model, tokenizer, environment, and maximum model length, batched token budget covering one decode token per admitted sequence and, without chunked prefill, the longest prompt, prefill chunk cap leaving decode room, longest prompt plus output inside the context, KV capacity recomputed from memory fraction, weights, reserve, and KV bytes per token with declared capacity and block count checked against it, usable capacity after the watermark holding a guaranteed fraction of the sequence cap at full length with overcommit against p95 sequence length under a ceiling, swap space for one full length sequence under swap preemption, priority aging under a ceiling, serving surfaces checked for continuous batching support, sequence and token budget maxima, block size support, and GPU memory, peak measurements checked per record against the sequence cap, token budget, usable capacity, and block count with fragmentation past one partial block per sequence refused, queue wait inside time to first token inside latency, declared throughput gain matched to the records, and paired records pinned to both versions judged by interval on throughput ratio, latency and slice latency, time to first token, queue wait, preemptions, quality overall and per slice, output token ratio, and error rate delta, verdict promote, hold, or reject |
 | `calibration_gate` | Confidence calibration promotion gate: candidate and incumbent agreement on model, tokenizer, and environment, mapping shape checked as arithmetic (temperature inside bounds and not exactly one, positive Platt slope, isotonic or binned edges strictly increasing with non-decreasing values), fit dataset and fit record ids disjoint from the eval cases with a fit sample minimum, serving surfaces checked for method support and bin limit, declared ECE, Brier, mean confidence, and accuracy recomputed from the paired records at the declared bin count, ECE judged by a deterministic paired bootstrap interval against a ceiling with a straddling interval holding for more records, maximum bin gap, signed gap, per slice ECE and signed gap, Brier and log loss skill against the base rate, confidence AUC and sharpness against a near constant mapping, selective coverage and covered accuracy at a stated threshold, high confidence error rate, bin accuracy monotonicity, and paired ECE and Brier improvement intervals against the incumbent, verdict promote, hold, or reject |
 | `canary` | Canary rollout decision: baseline vs canary trace and RAG signals against guardrail deltas (error rate, p95 latency, cost, faithfulness, recall), verdict promote, hold, or rollback, failing closed to hold on missing or undersized evidence |
+| `routing_gate` | Mixture of experts routing promotion gate: candidate and incumbent agreement on model, tokenizer, environment, and architecture (expert count, shared experts, parameters per expert, hidden size), top k below the expert count with the active expert fraction under a ceiling, known scoring function with router weights normalized above top k one, group limited routing dividing the expert count, a declared load balancing method with its coefficient or bias update rate inside bounds, capacity factor inside a band floored at one with padding under a ceiling, declared expert capacity at the reference batch size, total and active parameter counts, active expert fraction, and dispatch combine payload recomputed from the declared architecture, serving surfaces checked for scoring and top k support, expert parallel degree dividing the expert count, and per device resident bytes counting replicated shared experts inside device memory, and paired batch records pinned to both versions with assignment accounting (accepted plus dropped equals tokens times top k, no expert past capacity, no dropped assignments with no expert at capacity), dropped fraction, load imbalance in aggregate and in the worst batch, normalized assignment entropy, dead expert fraction, declared routing numbers recomputed from the records, and quality overall and per slice, latency ratio, output token ratio, and error rate delta judged by interval, verdict promote, hold, or reject |
 | `templates` | Eight Markdown templates from customer discovery to success review |
 | `synthetic` | Deterministic synthetic data for the demo and tests, labelled synthetic everywhere it appears |
 
@@ -246,6 +257,13 @@ fde-toolkit scheduler-gate examples/synthetic-scheduler-gate-config.json
 # serving surfaces, and paired records in a JSON config
 # (exit code 0 = promote, 2 = hold, 3 = reject)
 fde-toolkit calibration-gate examples/synthetic-calibration-gate-config.json
+
+# Routing promotion gate: promote, hold, or reject a mixture
+# of experts routing configuration against the incumbent on
+# the same sparse model from candidate and incumbent identity,
+# serving surfaces, and paired batch records in a JSON config
+# (exit code 0 = promote, 2 = hold, 3 = reject)
+fde-toolkit routing-gate examples/synthetic-routing-gate-config.json
 
 # Templates: list them, or render one into a project folder
 fde-toolkit templates list
@@ -765,6 +783,59 @@ calibration = evaluate_calibration_promotion(
 )
 print(calibration["verdict"], calibration["reasons"])
 
+from fde_toolkit import evaluate_routing_promotion
+
+routing = evaluate_routing_promotion(
+    candidate={"name": "support-routing", "version": "1.1.0",
+               "environment": "production",
+               "model_name": "support-model",
+               "model_version": "2.0.0",
+               "model_digest": model_digest,
+               "tokenizer_digest": tokenizer_files_digest,
+               "config_digest": candidate_routing_digest,
+               "num_experts": 32, "shared_experts": 1,
+               "params_per_expert": 200_000_000,
+               "hidden_size": 4096, "top_k": 2,
+               "capacity_factor": 1.25,
+               "scoring_function": "softmax",
+               "normalize_router_weights": True,
+               "expert_groups": 8, "groups_per_token": 2,
+               "balancing_method": "bias_update",
+               "bias_update_rate": 0.001, "bytes_per_param": 2,
+               "reference_batch_tokens": 4096,
+               "declared_expert_capacity": 320,
+               "declared_total_expert_parameters": 6_600_000_000,
+               "declared_active_parameters_per_token": 600_000_000,
+               "declared_active_expert_fraction": 0.090909,
+               "declared_dispatch_combine_bytes_per_token": 32768,
+               "declared_dropped_fraction": 0.0,
+               "declared_load_imbalance_ratio": 1.0,
+               "declared_normalized_entropy": 1.0,
+               "declared_dead_expert_fraction": 0.0,
+               "measured_at": "2026-12-30T09:00:00Z",
+               "rollback_config_digest":
+                   baseline_routing_digest},
+    baseline={"name": "support-routing", "version": "1.0.0",
+              "environment": "production",
+              "model_name": "support-model",
+              "model_version": "2.0.0",
+              "model_digest": model_digest,
+              "tokenizer_digest": tokenizer_files_digest,
+              "config_digest": baseline_routing_digest,
+              "num_experts": 32, "shared_experts": 1,
+              "params_per_expert": 200_000_000,
+              "hidden_size": 4096, "top_k": 2,
+              "capacity_factor": 1.0,
+              "scoring_function": "softmax"},
+    surfaces=serving_surfaces,  # scoring, top k, placement, memory
+    # Only batch records pinned to both versions in production
+    # count.
+    records=paired_records,  # expert counts, dropped, quality
+    evaluated_at="2027-01-01T09:00:00Z",
+    thresholds={"required_slices": ["general", "code", "math"]},
+)
+print(routing["verdict"], routing["reasons"])
+
 from fde_toolkit import evaluate_canary
 
 decision = evaluate_canary(
@@ -1202,6 +1273,43 @@ print(decision["verdict"], decision["reasons"])
   misses that promote and the undeclared slice family that
   promotes as a documented limit. No model was served and
   no answer was scored for that eval.
+  A routing change fails in quiet ways too: one hot expert
+  saturates its capacity and tokens past the cap are dropped,
+  so answers lose the expert computation they were routed to
+  while latency improves because dropped tokens do less work;
+  a few experts take nearly every token while the rest sit
+  resident in memory and unused; the declared expert capacity
+  does not match the capacity factor arithmetic, so the drop
+  rate in production is not the one the launch note priced;
+  router weights are left unnormalized above top k one, so
+  the expert contribution scale drifts; or the expert parallel
+  degree does not divide the expert count, so the placement
+  the memory estimate assumed cannot be built. The gate checks
+  identity and architecture agreement, routing shape, group
+  limited routing, and load balancing, capacity factor and
+  padding, and declared capacity, parameter counts, and
+  dispatch combine payload recomputed from the declared
+  architecture, plus surface scoring and top k support,
+  expert parallel placement, and per device resident bytes.
+  Paired batch records count only when pinned to both versions
+  in the candidate environment, assignment accounting must
+  reconcile accepted plus dropped against tokens times top k
+  with no expert past capacity and no dropped assignments
+  while no expert is full, and dropped fraction, load
+  imbalance in aggregate and in the worst batch, normalized
+  assignment entropy, dead expert fraction, and quality per
+  slice as well as overall, latency ratio, output length, and
+  error rate must each clear their bound, with declared
+  routing numbers recomputed from the records. The gate cannot
+  prove the assignment counts came from the declared router,
+  that every layer routes like the aggregate counts, or that
+  the measured batches cover production traffic, and capacity
+  is checked as a uniform per expert cap.
+  `eval/run_routing_gate_eval.py` measures the decision rule
+  on seeded synthetic scenarios, including clean near misses
+  that promote and the undeclared slice family that promotes
+  as a documented limit. No model was served and no token was
+  routed for that eval.
 - Templates leave unfilled `{{placeholders}}` visible. A half-filled
   deployment doc should look half-filled.
 - Evidence bundles make a gate decision auditable after the fact. A

@@ -13,8 +13,8 @@ pinning config JSON file, a quantization promotion config JSON
 file, an adapter promotion config JSON file, a speculative
 decoding promotion config JSON file, a prompt cache promotion
 config JSON file, a scheduler promotion config JSON file, a
-calibration promotion config JSON file, and the Markdown
-templates.
+calibration promotion config JSON file, a routing promotion
+config JSON file, and the Markdown templates.
 """
 
 from __future__ import annotations
@@ -88,6 +88,10 @@ from .calibration_gate import (
     evaluate_calibration_promotion,
     format_calibration_gate,
 )
+from .routing_gate import (
+    evaluate_routing_promotion,
+    format_routing_gate,
+)
 from .gate import evaluate_gate, format_gate
 from .prompt_registry import PromptRegistry
 from .rag_eval import RagCase, evaluate_rag_dataset
@@ -115,6 +119,7 @@ from .synthetic import (
     synthetic_prompt_cache_gate_inputs,
     synthetic_scheduler_gate_inputs,
     synthetic_calibration_gate_inputs,
+    synthetic_routing_gate_inputs,
     synthetic_registry,
     synthetic_traces,
 )
@@ -183,6 +188,8 @@ def run_demo(as_json: bool = False) -> dict:
         **synthetic_scheduler_gate_inputs())
     calibration_gate = evaluate_calibration_promotion(
         **synthetic_calibration_gate_inputs())
+    routing_gate = evaluate_routing_promotion(
+        **synthetic_routing_gate_inputs())
     report = {
         "data_label": SYNTHETIC_LABEL,
         "rag_eval": {
@@ -220,6 +227,7 @@ def run_demo(as_json: bool = False) -> dict:
         "prompt_cache_gate": prompt_cache_gate,
         "scheduler_gate": scheduler_gate,
         "calibration_gate": calibration_gate,
+        "routing_gate": routing_gate,
         "templates": [row["name"] for row in list_templates()],
     }
     if as_json:
@@ -411,6 +419,17 @@ def run_demo(as_json: bool = False) -> dict:
     print("promotes. A fit on the eval cases, a headline ECE")
     print("the records do not support, or a slice left")
     print("overconfident would reject it instead.")
+    print()
+    print("== Routing gate (synthetic paired batch records) ==")
+    print(format_routing_gate(routing_gate))
+    print("Sixty paired synthetic batch records spread assignments")
+    print("near evenly over 32 experts with no dropped assignments,")
+    print("declared capacity and parameter arithmetic matching the")
+    print("configuration, and both surfaces able to place the")
+    print("experts inside device memory, so it promotes. A hot")
+    print("expert past capacity, dead experts, or a declared")
+    print("capacity the arithmetic does not support would reject")
+    print("it instead.")
     print()
     print("== Templates ==")
     for name in report["templates"]:
@@ -1005,6 +1024,47 @@ def _cmd_calibration_gate(args: argparse.Namespace) -> int:
         _print_json(report)
     else:
         print(format_calibration_gate(report))
+    # Exit codes let CI tell the three verdicts apart: 0 promote,
+    # 2 hold, 3 reject.
+    return {"promote": 0, "hold": 2, "reject": 3}[report["verdict"]]
+
+
+def _load_routing_gate_config(path: str) -> dict:
+    config = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(config, dict):
+        raise ValueError(
+            "routing gate config must be a JSON object")
+    known = {"candidate", "baseline", "surfaces", "records",
+             "evaluated_at", "thresholds", "_label", "data_label"}
+    unknown = sorted(set(config) - known)
+    if unknown:
+        raise ValueError(
+            f"unknown routing gate config keys: "
+            f"{', '.join(unknown)}")
+    for key in ("candidate", "baseline", "thresholds"):
+        if config.get(key) is not None \
+                and not isinstance(config[key], dict):
+            raise ValueError(
+                f"routing gate config {key} must be a JSON "
+                "object")
+    for key in ("surfaces", "records"):
+        if config.get(key) is not None \
+                and not isinstance(config[key], list):
+            raise ValueError(
+                f"routing gate config {key} must be a JSON "
+                "list")
+    return {key: config.get(key) for key in (
+        "candidate", "baseline", "surfaces", "records",
+        "evaluated_at", "thresholds")}
+
+
+def _cmd_routing_gate(args: argparse.Namespace) -> int:
+    report = evaluate_routing_promotion(
+        **_load_routing_gate_config(args.file))
+    if args.json:
+        _print_json(report)
+    else:
+        print(format_routing_gate(report))
     # Exit codes let CI tell the three verdicts apart: 0 promote,
     # 2 hold, 3 reject.
     return {"promote": 0, "hold": 2, "reject": 3}[report["verdict"]]
@@ -1631,6 +1691,23 @@ def build_parser() -> argparse.ArgumentParser:
     )
     calibration_gate.add_argument("--json", action="store_true")
     calibration_gate.set_defaults(func=_cmd_calibration_gate)
+
+    routing_gate = sub.add_parser(
+        "routing-gate",
+        help="promote, hold, or reject a mixture of experts "
+        "routing configuration against the incumbent on the "
+        "same sparse model from candidate and incumbent "
+        "identity, serving surfaces, and paired batch records "
+        "in a JSON config "
+        "(exit code 0 = promote, 2 = hold, 3 = reject)",
+    )
+    routing_gate.add_argument(
+        "file",
+        help="JSON object with candidate, baseline, surfaces, "
+        "records, evaluated_at, and optional thresholds",
+    )
+    routing_gate.add_argument("--json", action="store_true")
+    routing_gate.set_defaults(func=_cmd_routing_gate)
 
     evidence = sub.add_parser(
         "evidence",

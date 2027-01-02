@@ -132,6 +132,25 @@ Standard library only. Four working parts:
   and covered accuracy, high confidence error rate, bin accuracy
   monotonicity, and paired ECE and Brier improvement intervals
   against the incumbent.
+- ``routing_gate``: mixture of experts routing promotion gate
+  (promote, hold, or reject) for a routing configuration
+  replacing the incumbent on the same sparse model: model,
+  tokenizer, and architecture agreement, top k and active
+  expert fraction, scoring function and router weight
+  normalization, group limited routing, load balancing method,
+  capacity factor band and padding, declared expert capacity,
+  total and active parameter counts, and dispatch combine
+  payload recomputed from the declared architecture, serving
+  surface scoring and top k support, expert parallel placement
+  dividing the expert count, and per device resident bytes
+  inside device memory, and paired batch records pinned to
+  both versions with assignment accounting against tokens
+  times top k and the per expert capacity, dropped fraction,
+  load imbalance in aggregate and in the worst batch,
+  normalized assignment entropy, dead expert fraction, declared
+  routing numbers recomputed from the records, and quality
+  overall and per slice, latency ratio, output token ratio,
+  and error rate delta judged by interval.
 - ``templates``: customer discovery to deployment Markdown templates.
 """
 
@@ -217,6 +236,11 @@ from .calibration_gate import (
     evaluate_calibration_promotion,
     format_calibration_gate,
 )
+from .routing_gate import (
+    RoutingGateThresholds,
+    evaluate_routing_promotion,
+    format_routing_gate,
+)
 from .gate import GateThresholds, evaluate_gate, format_gate
 from .prompt_registry import EvalRun, PromptRegistry, PromptVersion, compare_evals
 from .rag_eval import (
@@ -232,7 +256,7 @@ from .readiness import DEFAULT_CHECKLIST, score_readiness
 from .otel import load_traces_otlp, traces_from_otlp
 from .traces import Trace, load_traces_jsonl, summarize_traces
 
-__version__ = "0.20.0"
+__version__ = "0.21.0"
 
 __all__ = [
     "AdapterGateThresholds",
@@ -250,6 +274,7 @@ __all__ = [
     "EvalRun",
     "GateThresholds",
     "PromptGateThresholds",
+    "RoutingGateThresholds",
     "RollbackGateThresholds",
     "SpeculativeGateThresholds",
     "PromptCacheGateThresholds",
@@ -281,6 +306,7 @@ __all__ = [
     "evaluate_tokenizer_pinning",
     "evaluate_quantization_promotion",
     "evaluate_rag_dataset",
+    "evaluate_routing_promotion",
     "evaluate_retrieval",
     "format_adapter_gate",
     "format_calibration_gate",
@@ -298,6 +324,7 @@ __all__ = [
     "format_prompt_gate_bundle",
     "format_prompt_gate_verification",
     "format_rollback_readiness",
+    "format_routing_gate",
     "format_speculative_gate",
     "format_tokenizer_pinning",
     "format_quantization_gate",

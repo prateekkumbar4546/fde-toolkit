@@ -9,6 +9,7 @@ from this module as if they measured a real system.
 from __future__ import annotations
 
 import hashlib
+import math
 import random
 
 from .prompt_registry import EvalRun, PromptRegistry, PromptVersion
@@ -1519,5 +1520,155 @@ def synthetic_calibration_gate_inputs() -> dict:
             "required_slices": ["general", "code"],
             "required_surfaces": ["support-api",
                                   "support-worker"],
+        },
+    }
+
+
+
+def synthetic_routing_gate_inputs() -> dict:
+    """Routing promotion inputs, invented configuration and records.
+
+    A candidate routing configuration with a capacity factor of
+    1.25 and aux free bias balancing replaces an incumbent at a
+    capacity factor of 1.0 for an invented mixture of experts
+    model with 32 routed experts, one shared expert, and top k
+    of two. Sixty paired synthetic batch records of 4096 tokens
+    each spread assignments near evenly over the experts with
+    no dropped assignments, a small quality gain on every
+    slice, and latency at about 95 percent of the incumbent,
+    and both surfaces can place the experts inside their device
+    memory, so the demo verdict is promote. The declared
+    headline numbers are computed from the invented records
+    here so they recompute. Every number is invented; no model
+    was served and no token was routed.
+    """
+    model_digest = _synthetic_digest("support-model-2.0.0")
+    tokenizer_digest = _synthetic_digest("support-tokenizer-files")
+    candidate_digest = _synthetic_digest("support-routing-1.1.0")
+    baseline_digest = _synthetic_digest("support-routing-1.0.0")
+    offsets = [6, -4, 3, -2, 5, -6, 1, 0, -1, 4, -3, 2, -5, 6,
+               -4, 3, -2, 5, -6, 1, 0, -1, 4, -3, 2, -5, 6, -4,
+               3, -2, 5, -8]
+    slices = ("general", "code", "math")
+    records = []
+    for index in range(60):
+        counts = [
+            256 + offsets[(expert + index) % 32]
+            for expert in range(32)
+        ]
+        baseline_score = 0.80 + ((index * 7) % 5) * 0.002
+        baseline_latency = 1000.0 + (index % 7) * 10.0
+        records.append({
+            "case_id": f"syn-routing-{index + 1}",
+            "slice": slices[index % 3],
+            "candidate_version": "1.1.0",
+            "baseline_version": "1.0.0",
+            "environment": "production",
+            "candidate_digest": candidate_digest,
+            "baseline_digest": baseline_digest,
+            "token_count": 4096,
+            "expert_counts": counts,
+            "dropped_assignments": 0,
+            "candidate_score": round(
+                baseline_score + 0.012 - (index % 3) * 0.001,
+                6),
+            "baseline_score": round(baseline_score, 6),
+            "candidate_latency_ms": round(
+                baseline_latency
+                * (0.95 + ((index % 3) - 1) * 0.005), 3),
+            "baseline_latency_ms": baseline_latency,
+            "candidate_output_tokens": 512,
+            "baseline_output_tokens": 512,
+            "candidate_success": index % 30 != 29,
+            "baseline_success": index % 30 != 29,
+        })
+    aggregate = [
+        sum(record["expert_counts"][expert] for record in records)
+        for expert in range(32)
+    ]
+    accepted = sum(aggregate)
+    attempted = sum(
+        record["token_count"] * 2 for record in records)
+    shares = [value / accepted for value in aggregate]
+    entropy = -sum(p * math.log(p) for p in shares if p > 0)
+    identity = {
+        "environment": "production",
+        "model_name": "support-model",
+        "model_version": "2.0.0",
+        "model_digest": model_digest,
+        "tokenizer_digest": tokenizer_digest,
+    }
+    architecture = {
+        "num_experts": 32,
+        "shared_experts": 1,
+        "params_per_expert": 200_000_000,
+        "hidden_size": 4096,
+    }
+    return {
+        "candidate": {
+            "name": "support-routing",
+            "version": "1.1.0",
+            **identity,
+            "config_digest": candidate_digest,
+            **architecture,
+            "top_k": 2,
+            "capacity_factor": 1.25,
+            "scoring_function": "softmax",
+            "normalize_router_weights": True,
+            "expert_groups": 8,
+            "groups_per_token": 2,
+            "balancing_method": "bias_update",
+            "bias_update_rate": 0.001,
+            "bytes_per_param": 2,
+            "reference_batch_tokens": 4096,
+            "declared_expert_capacity": 320,
+            "declared_total_expert_parameters": 6_600_000_000,
+            "declared_active_parameters_per_token": 600_000_000,
+            "declared_active_expert_fraction": round(3 / 33, 6),
+            "declared_dispatch_combine_bytes_per_token": 32768,
+            "declared_dropped_fraction": 0.0,
+            "declared_load_imbalance_ratio": round(
+                max(aggregate) / (accepted / 32), 6),
+            "declared_normalized_entropy": round(
+                entropy / math.log(32), 6),
+            "declared_dead_expert_fraction": 0.0,
+            "measured_at": "2026-12-30T09:00:00Z",
+            "rollback_config_digest": baseline_digest,
+        },
+        "baseline": {
+            "name": "support-routing",
+            "version": "1.0.0",
+            **identity,
+            "config_digest": baseline_digest,
+            **architecture,
+            "top_k": 2,
+            "capacity_factor": 1.0,
+            "scoring_function": "softmax",
+        },
+        "surfaces": [
+            {
+                "name": name,
+                "environment": "production",
+                "model_digest": model_digest,
+                "tokenizer_digest": tokenizer_digest,
+                "supported_scoring_functions": ["softmax",
+                                                "sigmoid"],
+                "max_top_k_supported": 4,
+                "expert_parallel_degree": degree,
+                "device_memory_bytes": 80_000_000_000,
+                "resident_non_expert_bytes": 20_000_000_000,
+                "resident_config_digests": [baseline_digest],
+            }
+            for name, degree in (("support-api", 4),
+                                 ("support-worker", 8))
+        ],
+        "records": records,
+        "evaluated_at": "2027-01-01T09:00:00Z",
+        "thresholds": {
+            "required_environment": "production",
+            "required_slices": ["general", "code", "math"],
+            "required_surfaces": ["support-api",
+                                  "support-worker"],
+            "max_p95_latency_ms": 1200,
         },
     }
