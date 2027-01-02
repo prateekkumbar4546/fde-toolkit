@@ -1253,3 +1253,144 @@ def synthetic_prompt_cache_gate_inputs() -> dict:
             "max_p95_latency_ms": 1500,
         },
     }
+
+
+def synthetic_scheduler_gate_inputs() -> dict:
+    """Scheduler promotion inputs, invented config and records.
+
+    A candidate continuous batching configuration admitting 256
+    sequences in 8192 token steps with chunked prefill replaces
+    a 64 sequence, 2048 token incumbent for an invented model.
+    The memory arithmetic (90 percent of 80 GB minus 16 GB of
+    weights and 4 GB of activation reserve, at 128 KiB of KV
+    state per token) implies 396728 cache tokens in 24795
+    blocks of 16, and the declared numbers match. Sixty paired
+    synthetic records across three slices run at 125 percent of
+    the incumbent throughput with lower latency, time to first
+    token, and queue wait, peak measurements inside every cap,
+    two preemptions in total, and near equal quality and output
+    length, and both surfaces support the configuration, so the
+    demo verdict is promote. Every number is invented; no model
+    was served and no scheduler ran.
+    """
+    model_digest = _synthetic_digest("support-model-2.0.0")
+    tokenizer_digest = _synthetic_digest("support-tokenizer-files")
+    candidate_digest = _synthetic_digest("support-scheduler-1.1.0")
+    baseline_digest = _synthetic_digest("support-scheduler-1.0.0")
+    records = []
+    slices = ("general", "code", "math")
+    for index in range(60):
+        baseline_score = 0.80 + ((index * 7) % 13) * 0.008
+        delta = 0.001 + ((index * 5) % 7 - 3) * 0.001
+        baseline_latency = 1400.0 + ((index * 11) % 17) * 30.0
+        baseline_ttft = 280.0 + ((index * 7) % 11) * 12.0
+        baseline_queue = 110.0 + ((index * 5) % 9) * 8.0
+        baseline_throughput = 2100.0 + ((index * 13) % 15) * 40.0
+        output_tokens = 180 + ((index * 13) % 11) * 8
+        peak_seqs = 180 + ((index * 17) % 13) * 5
+        resident = 250_000 + ((index * 19) % 17) * 5_000
+        records.append({
+            "case_id": f"syn-scheduler-{index + 1}",
+            "slice": slices[index % 3],
+            "candidate_version": "1.1.0",
+            "baseline_version": "1.0.0",
+            "environment": "production",
+            "candidate_digest": candidate_digest,
+            "baseline_digest": baseline_digest,
+            "baseline_score": round(baseline_score, 4),
+            "candidate_score": round(baseline_score + delta, 4),
+            "baseline_latency_ms": baseline_latency,
+            "candidate_latency_ms": round(
+                baseline_latency * 0.85, 1),
+            "baseline_output_tokens": output_tokens + (index % 3 - 1),
+            "candidate_output_tokens": output_tokens,
+            "baseline_success": index % 30 != 29,
+            "candidate_success": index % 30 != 29,
+            "prompt_tokens": 1024 + ((index * 37) % 9) * 256,
+            "peak_running_seqs": peak_seqs,
+            "peak_batched_tokens": 6000 + ((index * 23) % 11) * 180,
+            "peak_kv_resident_tokens": resident,
+            "peak_kv_blocks": -(-resident // 16) + peak_seqs // 2,
+            "preemptions": 1 if index % 30 == 29 else 0,
+            "baseline_ttft_ms": baseline_ttft,
+            "candidate_ttft_ms": round(baseline_ttft * 0.8, 1),
+            "baseline_queue_wait_ms": baseline_queue,
+            "candidate_queue_wait_ms": round(
+                baseline_queue * 0.7, 1),
+            "baseline_throughput_tokens_per_second":
+                baseline_throughput,
+            "candidate_throughput_tokens_per_second": round(
+                baseline_throughput * 1.25, 1),
+        })
+    identity = {
+        "environment": "production",
+        "model_name": "support-model",
+        "model_version": "2.0.0",
+        "model_digest": model_digest,
+        "tokenizer_digest": tokenizer_digest,
+    }
+    return {
+        "candidate": {
+            "name": "support-scheduler",
+            "version": "1.1.0",
+            **identity,
+            "config_digest": candidate_digest,
+            "max_num_seqs": 256,
+            "max_num_batched_tokens": 8192,
+            "max_model_len": 8192,
+            "max_prompt_tokens": 6144,
+            "max_output_tokens": 1024,
+            "block_size_tokens": 16,
+            "chunked_prefill": True,
+            "max_prefill_tokens_per_step": 4096,
+            "scheduling_policy": "fcfs",
+            "preemption_mode": "recompute",
+            "swap_space_bytes": 0,
+            "gpu_memory_utilization": 0.90,
+            "gpu_total_bytes": 80_000_000_000,
+            "model_weights_bytes": 16_000_000_000,
+            "activation_reserve_bytes": 4_000_000_000,
+            "kv_bytes_per_token": 131072,
+            "declared_kv_capacity_tokens": 396728,
+            "declared_num_gpu_blocks": 24795,
+            "watermark_fraction": 0.01,
+            "p95_sequence_tokens": 2048,
+            "declared_throughput_gain_fraction": 0.25,
+            "measured_at": "2026-12-30T09:00:00Z",
+            "rollback_config_digest": baseline_digest,
+        },
+        "baseline": {
+            "name": "support-scheduler",
+            "version": "1.0.0",
+            **identity,
+            "config_digest": baseline_digest,
+            "max_num_seqs": 64,
+            "max_num_batched_tokens": 2048,
+            "max_model_len": 8192,
+            "block_size_tokens": 16,
+        },
+        "surfaces": [
+            {
+                "name": name,
+                "environment": "production",
+                "model_digest": model_digest,
+                "tokenizer_digest": tokenizer_digest,
+                "supports_continuous_batching": True,
+                "max_num_seqs_supported": 512,
+                "max_num_batched_tokens_supported": 16384,
+                "supported_block_sizes": [8, 16, 32],
+                "gpu_memory_bytes": 80_000_000_000,
+                "resident_config_digests": [baseline_digest],
+            }
+            for name in ("support-api", "support-worker")
+        ],
+        "records": records,
+        "evaluated_at": "2027-01-01T09:00:00Z",
+        "thresholds": {
+            "required_environment": "production",
+            "required_slices": ["general", "code", "math"],
+            "required_surfaces": ["support-api", "support-worker"],
+            "max_p95_latency_ms": 1800,
+            "max_p95_ttft_ms": 400,
+        },
+    }

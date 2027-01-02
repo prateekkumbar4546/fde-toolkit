@@ -45,7 +45,14 @@ promotion gate that decides whether a cached prefix
 configuration may replace the incumbent on the same model, on
 minimum cacheable length, block alignment, time to live,
 tenant isolation, pricing break even, and token accounting
-recomputed from the records, and the paper trail from
+recomputed from the records, a continuous batching scheduler
+promotion gate that decides whether a scheduler configuration
+may replace the incumbent on the same model, on step arithmetic
+against the sequence cap and longest prompt, chunked prefill
+leaving decode room, KV capacity recomputed from memory
+arithmetic, admission guarantee and overcommit, swap space,
+priority aging, and peak measurements checked against the caps
+they claim to run under, and the paper trail from
 discovery to handoff.
 
 ## What is inside
@@ -72,6 +79,7 @@ discovery to handoff.
 | `adapter_gate` | Adapter promotion gate: candidate and incumbent agreement on base model, tokenizer, base parameter count, and environment, merged candidates refused as checkpoints, rank and alpha scaling arithmetic under standard or rank stabilized scaling with a declared scale check and a scale ceiling, known target modules, declared size checked against trainable parameters times bytes per parameter with a trainable fraction ceiling, training dataset and record ids disjoint from the eval set, serving surfaces checked for base and tokenizer agreement, maximum rank, adapter slots, and resident memory budget after the swap, and paired records pinned to both versions judged by interval on quality overall and per slice, latency ratio and p95, output token ratio, and error rate delta, verdict promote, hold, or reject |
 | `speculative_gate` | Speculative decoding promotion gate: candidate and incumbent agreement on target model, tokenizer, target parameter count, vocabulary, context, and environment, draft trained for the serving target, draft vocabulary equal to the target vocabulary and draft context covering the target context, draft parameter fraction and draft length ceilings, verification mode checked against the sampling mode so unverified output and greedy match under sampling reject, pairing memory arithmetic with a headroom floor, serving surfaces checked for speculative support, maximum draft length, and resident memory after the swap, acceptance counts checked against the speculation arithmetic (accepted at most proposed, proposed at most draft length times steps, output at most accepted plus one per step) with a declared acceptance rate matched to the records, and paired records pinned to both versions judged by interval on acceptance rate, quality overall and per slice, latency ratio against a speedup ceiling and p95, output token ratio, and error rate delta, verdict promote, hold, or reject |
 | `prompt_cache_gate` | Prompt cache promotion gate: candidate and incumbent agreement on model, tokenizer, and environment, stable prefix at or past the minimum cacheable length with the unaligned block tail under a ceiling, time to live under a ceiling, shared cache refused in a multi tenant deployment, cached price below the full input price with expected reads per write clearing the pricing break even, serving surfaces checked for prompt caching support, maximum prefix length, time to live room, and cache capacity after adding the prefix, token accounting checked per record (cached plus uncached equals prompt, write at most uncached, cached at most the block aligned cacheable prefix, no cached reads below the minimum cacheable length, reads only from the candidate namespace with entry age inside the time to live, declared cost matched to cost recomputed at the stated prices, declared hit rate matched to the aggregate), and paired records pinned to both versions judged by interval on cache hit rate, input cost savings fraction, quality overall and per slice, latency ratio and p95, output token ratio, and error rate delta, verdict promote, hold, or reject |
+| `scheduler_gate` | Continuous batching scheduler promotion gate: candidate and incumbent agreement on model, tokenizer, environment, and maximum model length, batched token budget covering one decode token per admitted sequence and, without chunked prefill, the longest prompt, prefill chunk cap leaving decode room, longest prompt plus output inside the context, KV capacity recomputed from memory fraction, weights, reserve, and KV bytes per token with declared capacity and block count checked against it, usable capacity after the watermark holding a guaranteed fraction of the sequence cap at full length with overcommit against p95 sequence length under a ceiling, swap space for one full length sequence under swap preemption, priority aging under a ceiling, serving surfaces checked for continuous batching support, sequence and token budget maxima, block size support, and GPU memory, peak measurements checked per record against the sequence cap, token budget, usable capacity, and block count with fragmentation past one partial block per sequence refused, queue wait inside time to first token inside latency, declared throughput gain matched to the records, and paired records pinned to both versions judged by interval on throughput ratio, latency and slice latency, time to first token, queue wait, preemptions, quality overall and per slice, output token ratio, and error rate delta, verdict promote, hold, or reject |
 | `canary` | Canary rollout decision: baseline vs canary trace and RAG signals against guardrail deltas (error rate, p95 latency, cost, faithfulness, recall), verdict promote, hold, or rollback, failing closed to hold on missing or undersized evidence |
 | `templates` | Eight Markdown templates from customer discovery to success review |
 | `synthetic` | Deterministic synthetic data for the demo and tests, labelled synthetic everywhere it appears |
@@ -215,6 +223,13 @@ fde-toolkit speculative-gate examples/synthetic-speculative-gate-config.json
 # surfaces, and paired records in a JSON config
 # (exit code 0 = promote, 2 = hold, 3 = reject)
 fde-toolkit prompt-cache-gate examples/synthetic-prompt-cache-gate-config.json
+
+# Scheduler promotion gate: promote, hold, or reject a
+# continuous batching scheduler configuration against the
+# incumbent on the same model from candidate and incumbent
+# identity, serving surfaces, and paired records in a JSON
+# config (exit code 0 = promote, 2 = hold, 3 = reject)
+fde-toolkit scheduler-gate examples/synthetic-scheduler-gate-config.json
 
 # Templates: list them, or render one into a project folder
 fde-toolkit templates list
@@ -642,6 +657,60 @@ prompt_cache = evaluate_prompt_cache_promotion(
 )
 print(prompt_cache["verdict"], prompt_cache["reasons"])
 
+from fde_toolkit import evaluate_scheduler_promotion
+
+scheduler = evaluate_scheduler_promotion(
+    candidate={"name": "support-scheduler", "version": "1.1.0",
+               "environment": "production",
+               "model_name": "support-model",
+               "model_version": "2.0.0",
+               "model_digest": model_digest,
+               "tokenizer_digest": tokenizer_files_digest,
+               "config_digest": candidate_scheduler_digest,
+               "max_num_seqs": 256,
+               "max_num_batched_tokens": 8192,
+               "max_model_len": 8192,
+               "max_prompt_tokens": 6144,
+               "max_output_tokens": 1024,
+               "block_size_tokens": 16,
+               "chunked_prefill": True,
+               "max_prefill_tokens_per_step": 4096,
+               "scheduling_policy": "fcfs",
+               "preemption_mode": "recompute",
+               "swap_space_bytes": 0,
+               "gpu_memory_utilization": 0.90,
+               "gpu_total_bytes": 80_000_000_000,
+               "model_weights_bytes": 16_000_000_000,
+               "activation_reserve_bytes": 4_000_000_000,
+               "kv_bytes_per_token": 131072,
+               "declared_kv_capacity_tokens": 396728,
+               "declared_num_gpu_blocks": 24795,
+               "watermark_fraction": 0.01,
+               "p95_sequence_tokens": 2048,
+               "declared_throughput_gain_fraction": 0.25,
+               "measured_at": "2026-12-30T09:00:00Z",
+               "rollback_config_digest": baseline_scheduler_digest},
+    baseline={"name": "support-scheduler", "version": "1.0.0",
+              "environment": "production",
+              "model_name": "support-model",
+              "model_version": "2.0.0",
+              "model_digest": model_digest,
+              "tokenizer_digest": tokenizer_files_digest,
+              "config_digest": baseline_scheduler_digest,
+              "max_num_seqs": 64,
+              "max_num_batched_tokens": 2048,
+              "max_model_len": 8192,
+              "block_size_tokens": 16},
+    surfaces=serving_surfaces,  # support, caps, block, GPU bytes
+    # Only records pinned to both versions in production count.
+    records=paired_records,  # peaks, preemptions, throughput
+    evaluated_at="2027-01-01T09:00:00Z",
+    thresholds={"required_slices": ["general", "code", "math"],
+                "max_p95_latency_ms": 1800,
+                "max_p95_ttft_ms": 400},
+)
+print(scheduler["verdict"], scheduler["reasons"])
+
 from fde_toolkit import evaluate_canary
 
 decision = evaluate_canary(
@@ -1018,7 +1087,38 @@ print(decision["verdict"], decision["reasons"])
   `eval/run_prompt_cache_gate_eval.py` measures the decision
   rule on seeded synthetic scenarios, including the undeclared
   slice family that promotes as a documented limit. No model
-  was served and no cache was read for that eval.
+  was served and no cache was read for that eval. A scheduler
+  configuration fails in quiet ways too: the batched token
+  budget sits below the sequence cap, so decode cannot give
+  every running sequence its token; an unchunked prompt does
+  not fit in one step; a prefill chunk eats the budget decode
+  needs; the memory fraction leaves nothing for the KV cache,
+  or the declared capacity and block count are not what the
+  memory arithmetic implies; the sequence cap overcommits the
+  usable cache until the engine lives on preemptions; swap
+  space cannot hold one full length sequence; priority
+  scheduling without aging starves low priority traffic; or
+  peak measurements exceed the caps they claim to run under.
+  The gate checks identity and context agreement, step and
+  prefill arithmetic, capacity recomputed from declared bytes,
+  admission guarantee and overcommit, swap and aging, and
+  surface support, caps, block size, and GPU memory. Peak
+  running sequences, batched tokens, resident KV tokens and
+  blocks, and queue wait inside time to first token inside
+  latency must satisfy the scheduler arithmetic, a declared
+  throughput gain must match the records, and paired records
+  count only when pinned to both versions in the candidate
+  environment, with throughput ratio, latency and slice
+  latency, time to first token, queue wait, preemptions,
+  quality per slice as well as overall, output length, and
+  error rate judged by interval. The gate cannot prove the
+  serving stack enforced the declared caps, that the KV bytes
+  per token describe the loaded attention layout, or that the
+  load shape covers production traffic.
+  `eval/run_scheduler_gate_eval.py` measures the decision rule
+  on seeded synthetic scenarios, including the undeclared
+  slice family that promotes as a documented limit. No model
+  was served and no scheduler ran for that eval.
 - Templates leave unfilled `{{placeholders}}` visible. A half-filled
   deployment doc should look half-filled.
 - Evidence bundles make a gate decision auditable after the fact. A

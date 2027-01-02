@@ -1,5 +1,163 @@
 # Changelog
 
+## 0.19.0 - 2027-01-01
+
+Continuous batching scheduler promotion gate. The prompt cache
+gate judges a cached prefix configuration and the inference
+budget gate prices a candidate against absolute budgets, but
+nothing decided whether a scheduler configuration may replace
+the incumbent configuration on the same model. The batched
+token budget may sit below the sequence cap, so a decode step
+cannot give every running sequence its one token. Without
+chunked prefill, the budget may sit below the longest prompt,
+so that prompt can never be prefilled in one step. With chunked
+prefill, the prefill chunk may eat the budget decode needs.
+The memory fraction may leave nothing for the KV cache once
+weights and activation reserve are subtracted, or the declared
+KV capacity and block count may not be what that arithmetic
+implies, so admission is planned against blocks that do not
+exist. The sequence cap may overcommit the usable cache until
+the engine lives on preemptions. Swap preemption may be
+configured with less swap space than one full length sequence
+needs, and priority scheduling without aging may starve low
+priority traffic. And the throughput gain in a launch note may
+not match the paired records, because peak running sequences
+cannot exceed the sequence cap, peak batched tokens cannot
+exceed the token budget, resident KV tokens cannot exceed the
+usable cache, and queue wait cannot exceed time to first
+token. None of these raise an error at load time; the
+deployment just serves slower, preempts, or starves a slice
+while the config claims a speedup.
+
+- New `fde_toolkit.scheduler_gate` module.
+  `evaluate_scheduler_promotion` takes candidate identity,
+  incumbent identity, the serving surfaces that will run the
+  configuration, paired records of the same cases under both
+  configurations, and a stated evaluation time, and returns
+  promote, hold, or reject. Candidate and incumbent must agree
+  on model name, version, and digest, tokenizer digest,
+  environment, and maximum model length, with different
+  configuration digests and different versions; a disagreement
+  rejects.
+- Scheduler configuration is checked as arithmetic. The
+  batched token budget must cover one decode token per admitted
+  sequence and, without chunked prefill, the longest declared
+  prompt; with chunked prefill, the prefill chunk cap must
+  leave decode room for every running sequence. The longest
+  prompt plus the longest output must fit the maximum model
+  length, and the block size must be a power of two inside it.
+  KV capacity is recomputed from the memory fraction, total GPU
+  memory, weights, activation reserve, and KV bytes per token;
+  a non-positive remainder rejects, the declared capacity must
+  match the recomputed capacity within a tolerance (0.01 by
+  default), and the declared block count must be exactly the
+  whole blocks that capacity holds. Usable capacity after the
+  watermark must hold a guaranteed fraction of the sequence
+  cap at full length (0.05 by default), and the sequence cap
+  times the declared p95 sequence length must not overcommit
+  usable capacity past a ceiling (2.0 by default). The memory
+  fraction and watermark sit under ceilings (0.95 and 0.10 by
+  default). Swap preemption requires swap space for one full
+  length sequence, and priority scheduling requires an aging
+  bound under a ceiling (300 seconds by default); unknown
+  policies and preemption modes hold.
+- Every declared serving surface must agree with the candidate
+  on environment, model digest, and tokenizer digest, must
+  state that it supports continuous batching, must accept the
+  candidate sequence cap and batched token budget within its
+  stated maxima, must list the candidate block size as
+  supported, and must carry at least the GPU memory the
+  capacity arithmetic assumed. A candidate configuration
+  already resident on a surface rejects. Required surfaces can
+  be named, duplicate surface names hold, and omitting the
+  surface list holds.
+- Only paired records pinned to the candidate and incumbent
+  versions in the candidate environment count, with
+  configuration digests checked when present; a digest
+  disagreement rejects, and records of another version or
+  environment are reported and hold. Duplicate case ids hold.
+  Scheduler accounting must satisfy the cap arithmetic: peak
+  running sequences at most the sequence cap, peak batched
+  tokens at most the token budget, prompt plus output at most
+  the maximum model length, peak resident KV tokens at most
+  usable capacity, resident blocks at most the block count,
+  resident blocks holding the resident tokens without
+  fragmentation past one partial block per running sequence,
+  queue wait at most time to first token, and time to first
+  token at most total latency; a record breaking any of these
+  rejects. A declared throughput gain must match the mean
+  throughput ratio in the records within a tolerance (0.05 by
+  default). The per record throughput ratio interval must
+  clear a floor (1.05 by default), the latency ratio interval
+  must sit at or below a ceiling (1.05 by default) with an
+  optional absolute p95 budget, each slice latency ratio
+  interval must sit at or below its own ceiling (1.10 by
+  default) so one slice cannot be starved to buy the average,
+  the time to first token and queue wait ratio intervals must
+  sit at or below their ceilings (1.0 by default) with an
+  optional p95 time to first token budget, and the preemptions
+  per record interval must sit at or below its ceiling (0.10
+  by default). Quality is judged by a confidence interval on
+  the paired score difference against a non-inferiority margin
+  (0.01 by default), overall and per slice (0.02 by default);
+  a slice thinner than the slice minimum holds rather than
+  passing unjudged, and required slices can be named. The
+  output token ratio interval must sit inside a band (0.9 to
+  1.1 by default), and the error rate delta interval must sit
+  at or below its margin. The measurement must sit inside a
+  maximum age (30 days by default); stale or future dated
+  evidence holds. The recorded rollback configuration must be
+  the incumbent configuration. A measured reject still reports
+  when other evidence is missing, with every hold named next
+  to it. The gate cannot prove the serving stack enforced the
+  declared caps rather than merely recording them, that the KV
+  bytes per token describe the attention layout actually
+  loaded, that peaks were sampled at the true peak, or that
+  the slices and load shape cover production traffic, and the
+  module docs say so.
+- CLI: `fde-toolkit scheduler-gate <config.json>` reading
+  candidate, baseline, surfaces, records, evaluated_at, and
+  optional thresholds; exit code 0 means promote, 2 means
+  hold, 3 means reject. The demo now includes the gate over
+  synthetic paired records, where it reads promote (60 pinned
+  records, recomputed KV capacity 396728 tokens in 24795
+  blocks, usable capacity 392752 tokens, 47 guaranteed full
+  length sequences, overcommit ratio 1.334909, throughput ratio
+  mean 1.25, latency ratio mean 0.85, time to first token ratio
+  mean 0.8, queue wait ratio mean 0.7, preemptions per record
+  mean 0.033333, quality delta mean 0.00095, candidate p95
+  latency 1598.0 ms, candidate p95 time to first token 320.0
+  ms, output token ratio mean 1.000023, error rate delta 0.0).
+  Synthetic config example under `examples/`.
+- New seeded eval, `eval/run_scheduler_gate_eval.py`: 49
+  families, 40 synthetic scenarios each, seed 42. A clean
+  candidate configuration promotes 40/40. A model, tokenizer,
+  or context length mismatch, a token budget below the sequence
+  cap or below the longest unchunked prompt, a prefill chunk
+  that starves decode, memory arithmetic with no room for the
+  KV cache, a declared capacity or block count the bytes do
+  not imply, a watermark past its ceiling, overcommit past its
+  ceiling, swap space below one full length sequence, priority
+  aging past its ceiling, a surface without support, sequence
+  or token budget room, block size support, or GPU memory,
+  peak measurements past the caps they claim to run under,
+  resident state the blocks cannot hold, queue wait past time
+  to first token, a declared throughput gain the records do
+  not support, no throughput gain, a latency, slice latency,
+  time to first token, or queue wait regression, a preemption
+  storm, a quality or slice collapse, an output length or
+  error rate regression, a rollback configuration that is not
+  the incumbent, a record digest mismatch, and a starving
+  prefill chunk next to missing priority aging reject 40/40
+  each. Missing priority aging, an unknown policy, missing
+  surfaces, a quality interval straddling its margin, thin,
+  unpinned, or duplicated records, a missing required slice, a
+  stale measurement, and a missing rollback hold 40/40 each.
+  An undeclared slice promotes 40/40 as a documented limit.
+  Synthetic templates only; no model was served and no
+  scheduler ran.
+- 71 new unit tests; the full suite is 917 tests.
+
 ## 0.18.0 - 2027-01-01
 
 Prompt cache promotion gate. The speculative gate judges a

@@ -78,6 +78,10 @@ from .prompt_cache_gate import (
     evaluate_prompt_cache_promotion,
     format_prompt_cache_gate,
 )
+from .scheduler_gate import (
+    evaluate_scheduler_promotion,
+    format_scheduler_gate,
+)
 from .gate import evaluate_gate, format_gate
 from .prompt_registry import PromptRegistry
 from .rag_eval import RagCase, evaluate_rag_dataset
@@ -103,6 +107,7 @@ from .synthetic import (
     synthetic_adapter_gate_inputs,
     synthetic_speculative_gate_inputs,
     synthetic_prompt_cache_gate_inputs,
+    synthetic_scheduler_gate_inputs,
     synthetic_registry,
     synthetic_traces,
 )
@@ -167,6 +172,8 @@ def run_demo(as_json: bool = False) -> dict:
         **synthetic_speculative_gate_inputs())
     prompt_cache_gate = evaluate_prompt_cache_promotion(
         **synthetic_prompt_cache_gate_inputs())
+    scheduler_gate = evaluate_scheduler_promotion(
+        **synthetic_scheduler_gate_inputs())
     report = {
         "data_label": SYNTHETIC_LABEL,
         "rag_eval": {
@@ -202,6 +209,7 @@ def run_demo(as_json: bool = False) -> dict:
         "adapter_gate": adapter_gate,
         "speculative_gate": speculative_gate,
         "prompt_cache_gate": prompt_cache_gate,
+        "scheduler_gate": scheduler_gate,
         "templates": [row["name"] for row in list_templates()],
     }
     if as_json:
@@ -371,6 +379,17 @@ def run_demo(as_json: bool = False) -> dict:
     print("cache across tenants, cached tokens past the block")
     print("aligned prefix, or a declared cost the token counts")
     print("do not support would reject it instead.")
+    print()
+    print("== Scheduler gate (synthetic paired records) ==")
+    print(format_scheduler_gate(scheduler_gate))
+    print("Sixty paired synthetic records run the candidate")
+    print("configuration at 125 percent of the incumbent")
+    print("throughput with lower latency, time to first token,")
+    print("and queue wait, peak measurements inside every cap,")
+    print("and KV capacity matching the memory arithmetic, so it")
+    print("promotes. A token budget below the sequence cap, a")
+    print("declared capacity the bytes do not support, or a slice")
+    print("starved to buy the average would reject it instead.")
     print()
     print("== Templates ==")
     for name in report["templates"]:
@@ -883,6 +902,47 @@ def _cmd_prompt_cache_gate(args: argparse.Namespace) -> int:
         _print_json(report)
     else:
         print(format_prompt_cache_gate(report))
+    # Exit codes let CI tell the three verdicts apart: 0 promote,
+    # 2 hold, 3 reject.
+    return {"promote": 0, "hold": 2, "reject": 3}[report["verdict"]]
+
+
+def _load_scheduler_gate_config(path: str) -> dict:
+    config = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(config, dict):
+        raise ValueError(
+            "scheduler gate config must be a JSON object")
+    known = {"candidate", "baseline", "surfaces", "records",
+             "evaluated_at", "thresholds", "_label", "data_label"}
+    unknown = sorted(set(config) - known)
+    if unknown:
+        raise ValueError(
+            f"unknown scheduler gate config keys: "
+            f"{', '.join(unknown)}")
+    for key in ("candidate", "baseline", "thresholds"):
+        if config.get(key) is not None \
+                and not isinstance(config[key], dict):
+            raise ValueError(
+                f"scheduler gate config {key} must be a JSON "
+                "object")
+    for key in ("surfaces", "records"):
+        if config.get(key) is not None \
+                and not isinstance(config[key], list):
+            raise ValueError(
+                f"scheduler gate config {key} must be a JSON "
+                "list")
+    return {key: config.get(key) for key in (
+        "candidate", "baseline", "surfaces", "records",
+        "evaluated_at", "thresholds")}
+
+
+def _cmd_scheduler_gate(args: argparse.Namespace) -> int:
+    report = evaluate_scheduler_promotion(
+        **_load_scheduler_gate_config(args.file))
+    if args.json:
+        _print_json(report)
+    else:
+        print(format_scheduler_gate(report))
     # Exit codes let CI tell the three verdicts apart: 0 promote,
     # 2 hold, 3 reject.
     return {"promote": 0, "hold": 2, "reject": 3}[report["verdict"]]
@@ -1477,6 +1537,22 @@ def build_parser() -> argparse.ArgumentParser:
     )
     prompt_cache_gate.add_argument("--json", action="store_true")
     prompt_cache_gate.set_defaults(func=_cmd_prompt_cache_gate)
+
+    scheduler_gate = sub.add_parser(
+        "scheduler-gate",
+        help="promote, hold, or reject a continuous batching "
+        "scheduler configuration against the incumbent on the "
+        "same model from candidate and incumbent identity, "
+        "serving surfaces, and paired records in a JSON config "
+        "(exit code 0 = promote, 2 = hold, 3 = reject)",
+    )
+    scheduler_gate.add_argument(
+        "file",
+        help="JSON object with candidate, baseline, surfaces, "
+        "records, evaluated_at, and optional thresholds",
+    )
+    scheduler_gate.add_argument("--json", action="store_true")
+    scheduler_gate.set_defaults(func=_cmd_scheduler_gate)
 
     evidence = sub.add_parser(
         "evidence",

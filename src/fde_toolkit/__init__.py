@@ -105,6 +105,20 @@ Standard library only. Four working parts:
   checked against the block aligned cacheable prefix, the cache
   namespace, entry age, and cost recomputed from the stated
   prices.
+- ``scheduler_gate``: continuous batching scheduler promotion gate
+  (promote, hold, or reject) for a scheduler configuration replacing
+  the incumbent on the same model: model and tokenizer agreement,
+  step arithmetic against the sequence cap and longest prompt,
+  chunked prefill leaving decode room, KV capacity recomputed from
+  memory arithmetic with declared capacity and block count checked
+  against it, admission guarantee and overcommit against usable
+  capacity, swap space and priority aging, serving surface support,
+  sequence, token budget, block size, and GPU memory, and paired
+  records pinned to both versions judged by interval on throughput
+  ratio, latency, time to first token, queue wait, preemptions,
+  quality overall and per slice, slice latency, output token
+  ratio, and error rate delta, with peak measurements checked
+  against the caps they claim to run under.
 - ``templates``: customer discovery to deployment Markdown templates.
 """
 
@@ -180,6 +194,11 @@ from .prompt_cache_gate import (
     evaluate_prompt_cache_promotion,
     format_prompt_cache_gate,
 )
+from .scheduler_gate import (
+    SchedulerGateThresholds,
+    evaluate_scheduler_promotion,
+    format_scheduler_gate,
+)
 from .gate import GateThresholds, evaluate_gate, format_gate
 from .prompt_registry import EvalRun, PromptRegistry, PromptVersion, compare_evals
 from .rag_eval import (
@@ -195,7 +214,7 @@ from .readiness import DEFAULT_CHECKLIST, score_readiness
 from .otel import load_traces_otlp, traces_from_otlp
 from .traces import Trace, load_traces_jsonl, summarize_traces
 
-__version__ = "0.18.0"
+__version__ = "0.19.0"
 
 __all__ = [
     "AdapterGateThresholds",
@@ -215,6 +234,7 @@ __all__ = [
     "RollbackGateThresholds",
     "SpeculativeGateThresholds",
     "PromptCacheGateThresholds",
+    "SchedulerGateThresholds",
     "PromptRegistry",
     "PromptVersion",
     "RagCase",
@@ -234,6 +254,7 @@ __all__ = [
     "evaluate_gate",
     "evaluate_inference_budget",
     "evaluate_prompt_cache_promotion",
+    "evaluate_scheduler_promotion",
     "evaluate_prompt_promotion",
     "evaluate_rollback_readiness",
     "evaluate_speculative_promotion",
@@ -251,6 +272,7 @@ __all__ = [
     "format_gate",
     "format_inference_budget",
     "format_prompt_cache_gate",
+    "format_scheduler_gate",
     "format_prompt_gate",
     "format_prompt_gate_bundle",
     "format_prompt_gate_verification",

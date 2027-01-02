@@ -23,4 +23,5 @@ fde-toolkit quantization-gate examples/synthetic-quantization-gate-config.json
 fde-toolkit adapter-gate examples/synthetic-adapter-gate-config.json
 fde-toolkit speculative-gate examples/synthetic-speculative-gate-config.json
 fde-toolkit prompt-cache-gate examples/synthetic-prompt-cache-gate-config.json
+fde-toolkit scheduler-gate examples/synthetic-scheduler-gate-config.json
 ```
