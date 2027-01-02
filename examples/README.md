@@ -26,4 +26,5 @@ fde-toolkit prompt-cache-gate examples/synthetic-prompt-cache-gate-config.json
 fde-toolkit scheduler-gate examples/synthetic-scheduler-gate-config.json
 fde-toolkit calibration-gate examples/synthetic-calibration-gate-config.json
 fde-toolkit routing-gate examples/synthetic-routing-gate-config.json
+fde-toolkit context-gate examples/synthetic-context-gate-config.json
 ```

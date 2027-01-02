@@ -14,7 +14,8 @@ file, an adapter promotion config JSON file, a speculative
 decoding promotion config JSON file, a prompt cache promotion
 config JSON file, a scheduler promotion config JSON file, a
 calibration promotion config JSON file, a routing promotion
-config JSON file, and the Markdown templates.
+config JSON file, a context promotion config JSON file, and
+the Markdown templates.
 """
 
 from __future__ import annotations
@@ -92,6 +93,10 @@ from .routing_gate import (
     evaluate_routing_promotion,
     format_routing_gate,
 )
+from .context_gate import (
+    evaluate_context_promotion,
+    format_context_gate,
+)
 from .gate import evaluate_gate, format_gate
 from .prompt_registry import PromptRegistry
 from .rag_eval import RagCase, evaluate_rag_dataset
@@ -120,6 +125,7 @@ from .synthetic import (
     synthetic_scheduler_gate_inputs,
     synthetic_calibration_gate_inputs,
     synthetic_routing_gate_inputs,
+    synthetic_context_gate_inputs,
     synthetic_registry,
     synthetic_traces,
 )
@@ -190,6 +196,8 @@ def run_demo(as_json: bool = False) -> dict:
         **synthetic_calibration_gate_inputs())
     routing_gate = evaluate_routing_promotion(
         **synthetic_routing_gate_inputs())
+    context_gate = evaluate_context_promotion(
+        **synthetic_context_gate_inputs())
     report = {
         "data_label": SYNTHETIC_LABEL,
         "rag_eval": {
@@ -228,6 +236,7 @@ def run_demo(as_json: bool = False) -> dict:
         "scheduler_gate": scheduler_gate,
         "calibration_gate": calibration_gate,
         "routing_gate": routing_gate,
+        "context_gate": context_gate,
         "templates": [row["name"] for row in list_templates()],
     }
     if as_json:
@@ -429,6 +438,18 @@ def run_demo(as_json: bool = False) -> dict:
     print("experts inside device memory, so it promotes. A hot")
     print("expert past capacity, dead experts, or a declared")
     print("capacity the arithmetic does not support would reject")
+    print("it instead.")
+    print()
+    print("== Context gate (synthetic short and long records) ==")
+    print(format_context_gate(context_gate))
+    print("Forty five short synthetic records show a small quality")
+    print("gain inside the incumbent window and forty five long")
+    print("records reach near the far end of the candidate window")
+    print("with bucket scores easing toward the far end, cache")
+    print("arithmetic matching the architecture, and both surfaces")
+    print("able to hold their planned concurrency, so it promotes.")
+    print("A scaling factor that does not match the extension, a")
+    print("far bucket collapse, or silent truncation would reject")
     print("it instead.")
     print()
     print("== Templates ==")
@@ -1065,6 +1086,47 @@ def _cmd_routing_gate(args: argparse.Namespace) -> int:
         _print_json(report)
     else:
         print(format_routing_gate(report))
+    # Exit codes let CI tell the three verdicts apart: 0 promote,
+    # 2 hold, 3 reject.
+    return {"promote": 0, "hold": 2, "reject": 3}[report["verdict"]]
+
+
+def _load_context_gate_config(path: str) -> dict:
+    config = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(config, dict):
+        raise ValueError(
+            "context gate config must be a JSON object")
+    known = {"candidate", "baseline", "surfaces", "records",
+             "evaluated_at", "thresholds", "_label", "data_label"}
+    unknown = sorted(set(config) - known)
+    if unknown:
+        raise ValueError(
+            f"unknown context gate config keys: "
+            f"{', '.join(unknown)}")
+    for key in ("candidate", "baseline", "thresholds"):
+        if config.get(key) is not None \
+                and not isinstance(config[key], dict):
+            raise ValueError(
+                f"context gate config {key} must be a JSON "
+                "object")
+    for key in ("surfaces", "records"):
+        if config.get(key) is not None \
+                and not isinstance(config[key], list):
+            raise ValueError(
+                f"context gate config {key} must be a JSON "
+                "list")
+    return {key: config.get(key) for key in (
+        "candidate", "baseline", "surfaces", "records",
+        "evaluated_at", "thresholds")}
+
+
+def _cmd_context_gate(args: argparse.Namespace) -> int:
+    report = evaluate_context_promotion(
+        **_load_context_gate_config(args.file))
+    if args.json:
+        _print_json(report)
+    else:
+        print(format_context_gate(report))
     # Exit codes let CI tell the three verdicts apart: 0 promote,
     # 2 hold, 3 reject.
     return {"promote": 0, "hold": 2, "reject": 3}[report["verdict"]]
@@ -1708,6 +1770,22 @@ def build_parser() -> argparse.ArgumentParser:
     )
     routing_gate.add_argument("--json", action="store_true")
     routing_gate.set_defaults(func=_cmd_routing_gate)
+
+    context_gate = sub.add_parser(
+        "context-gate",
+        help="promote, hold, or reject a long context "
+        "configuration against the incumbent on the same model "
+        "from candidate and incumbent identity, serving "
+        "surfaces, and short and long records in a JSON config "
+        "(exit code 0 = promote, 2 = hold, 3 = reject)",
+    )
+    context_gate.add_argument(
+        "file",
+        help="JSON object with candidate, baseline, surfaces, "
+        "records, evaluated_at, and optional thresholds",
+    )
+    context_gate.add_argument("--json", action="store_true")
+    context_gate.set_defaults(func=_cmd_context_gate)
 
     evidence = sub.add_parser(
         "evidence",

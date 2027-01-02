@@ -151,6 +151,22 @@ Standard library only. Four working parts:
   routing numbers recomputed from the records, and quality
   overall and per slice, latency ratio, output token ratio,
   and error rate delta judged by interval.
+- ``context_gate``: long context extension promotion gate
+  (promote, hold, or reject) for a widened context window on the
+  same model: model, tokenizer, and architecture agreement,
+  extension factor ceiling, scaling method with the scaling
+  factor matched to the extension, effective RoPE theta and
+  YaRN attention factor recomputed from the method, sliding
+  window and silent truncation checks, KV cache bytes per token
+  and at the window recomputed from layers, KV heads, head
+  dimension, and bytes per element, serving surface method and
+  window support with planned concurrency at the full window
+  inside device memory, and records pinned to both versions
+  split into short paired regression inside the incumbent
+  window and long candidate evidence past it judged on window
+  coverage, position bucket coverage and worst bucket score,
+  position degradation, and declared long numbers recomputed
+  from the records.
 - ``templates``: customer discovery to deployment Markdown templates.
 """
 
@@ -241,6 +257,11 @@ from .routing_gate import (
     evaluate_routing_promotion,
     format_routing_gate,
 )
+from .context_gate import (
+    ContextGateThresholds,
+    evaluate_context_promotion,
+    format_context_gate,
+)
 from .gate import GateThresholds, evaluate_gate, format_gate
 from .prompt_registry import EvalRun, PromptRegistry, PromptVersion, compare_evals
 from .rag_eval import (
@@ -256,13 +277,14 @@ from .readiness import DEFAULT_CHECKLIST, score_readiness
 from .otel import load_traces_otlp, traces_from_otlp
 from .traces import Trace, load_traces_jsonl, summarize_traces
 
-__version__ = "0.21.0"
+__version__ = "0.22.0"
 
 __all__ = [
     "AdapterGateThresholds",
     "CalibrationGateThresholds",
     "CanaryThresholds",
     "CheckpointGateThresholds",
+    "ContextGateThresholds",
     "InferenceBudgetThresholds",
     "ShadowThresholds",
     "SloBurnThresholds",
@@ -292,6 +314,7 @@ __all__ = [
     "evaluate_calibration_promotion",
     "evaluate_canary",
     "evaluate_checkpoint_promotion",
+    "evaluate_context_promotion",
     "evaluate_shadow",
     "evaluate_slo_burn",
     "evaluate_embedding_promotion",
@@ -312,6 +335,7 @@ __all__ = [
     "format_calibration_gate",
     "format_canary",
     "format_checkpoint_gate",
+    "format_context_gate",
     "format_shadow",
     "format_slo_burn",
     "format_embedding_gate",

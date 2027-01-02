@@ -70,8 +70,18 @@ dispatch combine payload recomputed from the declared
 architecture, expert parallel placement and per device memory,
 assignment accounting against tokens times top k and the per
 expert capacity, dropped fraction, load imbalance, assignment
-entropy, and dead experts, and the paper trail from discovery
-to handoff.
+entropy, and dead experts, a long context extension
+promotion gate that decides whether a widened context
+window may replace the incumbent window on the same model,
+on extension factor and scaling method arithmetic,
+effective RoPE theta and YaRN attention factor recomputed
+from the method, sliding window and silent truncation
+checks, KV cache bytes recomputed from the architecture,
+serving surface concurrency at the full window, short
+paired regression inside the incumbent window, and long
+evidence past it judged on window coverage, position
+buckets, worst bucket score, and position degradation, and
+the paper trail from discovery to handoff.
 
 ## What is inside
 
@@ -101,6 +111,7 @@ to handoff.
 | `calibration_gate` | Confidence calibration promotion gate: candidate and incumbent agreement on model, tokenizer, and environment, mapping shape checked as arithmetic (temperature inside bounds and not exactly one, positive Platt slope, isotonic or binned edges strictly increasing with non-decreasing values), fit dataset and fit record ids disjoint from the eval cases with a fit sample minimum, serving surfaces checked for method support and bin limit, declared ECE, Brier, mean confidence, and accuracy recomputed from the paired records at the declared bin count, ECE judged by a deterministic paired bootstrap interval against a ceiling with a straddling interval holding for more records, maximum bin gap, signed gap, per slice ECE and signed gap, Brier and log loss skill against the base rate, confidence AUC and sharpness against a near constant mapping, selective coverage and covered accuracy at a stated threshold, high confidence error rate, bin accuracy monotonicity, and paired ECE and Brier improvement intervals against the incumbent, verdict promote, hold, or reject |
 | `canary` | Canary rollout decision: baseline vs canary trace and RAG signals against guardrail deltas (error rate, p95 latency, cost, faithfulness, recall), verdict promote, hold, or rollback, failing closed to hold on missing or undersized evidence |
 | `routing_gate` | Mixture of experts routing promotion gate: candidate and incumbent agreement on model, tokenizer, environment, and architecture (expert count, shared experts, parameters per expert, hidden size), top k below the expert count with the active expert fraction under a ceiling, known scoring function with router weights normalized above top k one, group limited routing dividing the expert count, a declared load balancing method with its coefficient or bias update rate inside bounds, capacity factor inside a band floored at one with padding under a ceiling, declared expert capacity at the reference batch size, total and active parameter counts, active expert fraction, and dispatch combine payload recomputed from the declared architecture, serving surfaces checked for scoring and top k support, expert parallel degree dividing the expert count, and per device resident bytes counting replicated shared experts inside device memory, and paired batch records pinned to both versions with assignment accounting (accepted plus dropped equals tokens times top k, no expert past capacity, no dropped assignments with no expert at capacity), dropped fraction, load imbalance in aggregate and in the worst batch, normalized assignment entropy, dead expert fraction, declared routing numbers recomputed from the records, and quality overall and per slice, latency ratio, output token ratio, and error rate delta judged by interval, verdict promote, hold, or reject |
+| `context_gate` | Long context extension promotion gate: candidate and incumbent agreement on model, tokenizer, environment, and architecture (layer count, KV head count, head dimension, original trained context), candidate window past both the incumbent window and the original context inside an extension factor ceiling, known scaling method (linear, dynamic NTK, YaRN) with the scaling factor matched to the extension factor, declared effective RoPE theta recomputed from the method and the YaRN attention factor recomputed from the scaling factor, even head dimension, sliding window below the advertised context rejected unless the caller allows it, silent truncation overflow policies rejected, declared KV bytes per token and at the window recomputed from layers, KV heads, head dimension, and bytes per element, serving surfaces checked for scaling method and window support and planned concurrency at the full window padded to the KV block size inside device memory, and records pinned to both versions split at the incumbent window: long records judged on window coverage, position bucket coverage, long and worst bucket score by interval, position degradation from the first long bucket to the last, and declared long numbers recomputed from the records, short records judged by interval on quality overall and per slice, latency ratio, output token ratio, and error rate delta, with prompts past the window, baseline measurements on long records, and answer positions outside the prompt rejected as records that cannot describe the run, verdict promote, hold, or reject |
 | `templates` | Eight Markdown templates from customer discovery to success review |
 | `synthetic` | Deterministic synthetic data for the demo and tests, labelled synthetic everywhere it appears |
 
@@ -264,6 +275,13 @@ fde-toolkit calibration-gate examples/synthetic-calibration-gate-config.json
 # serving surfaces, and paired batch records in a JSON config
 # (exit code 0 = promote, 2 = hold, 3 = reject)
 fde-toolkit routing-gate examples/synthetic-routing-gate-config.json
+
+# Context promotion gate: promote, hold, or reject a long
+# context configuration against the incumbent on the same
+# model from candidate and incumbent identity, serving
+# surfaces, and short and long records in a JSON config
+# (exit code 0 = promote, 2 = hold, 3 = reject)
+fde-toolkit context-gate examples/synthetic-context-gate-config.json
 
 # Templates: list them, or render one into a project folder
 fde-toolkit templates list
@@ -836,6 +854,59 @@ routing = evaluate_routing_promotion(
 )
 print(routing["verdict"], routing["reasons"])
 
+from fde_toolkit import evaluate_context_promotion
+
+context = evaluate_context_promotion(
+    candidate={"name": "support-context", "version": "1.1.0",
+               "environment": "production",
+               "model_name": "support-model",
+               "model_version": "2.0.0",
+               "model_digest": model_digest,
+               "tokenizer_digest": tokenizer_files_digest,
+               "config_digest": candidate_context_digest,
+               "num_layers": 32, "num_kv_heads": 8,
+               "head_dim": 128,
+               "original_context_tokens": 8192,
+               "max_context_tokens": 32768,
+               "scaling_method": "yarn",
+               "scaling_factor": 4.0, "rope_theta": 500000.0,
+               "declared_effective_rope_theta": 500000.0,
+               "declared_attention_factor": 1.138629,
+               "overflow_policy": "reject",
+               "kv_bytes_per_element": 2,
+               "declared_extension_factor": 4.0,
+               "declared_kv_bytes_per_token": 131072,
+               "declared_kv_bytes_at_max_context": 4294967296,
+               "declared_long_score_mean": 0.879556,
+               "declared_worst_bucket_score": 0.86,
+               "declared_max_prompt_tokens": 32320,
+               "declared_position_coverage_fraction": 0.986328,
+               "measured_at": "2026-12-30T09:00:00Z",
+               "rollback_config_digest":
+                   baseline_context_digest},
+    baseline={"name": "support-context", "version": "1.0.0",
+              "environment": "production",
+              "model_name": "support-model",
+              "model_version": "2.0.0",
+              "model_digest": model_digest,
+              "tokenizer_digest": tokenizer_files_digest,
+              "config_digest": baseline_context_digest,
+              "num_layers": 32, "num_kv_heads": 8,
+              "head_dim": 128,
+              "original_context_tokens": 8192,
+              "max_context_tokens": 8192,
+              "scaling_method": "none",
+              "scaling_factor": 1.0, "rope_theta": 500000.0},
+    surfaces=serving_surfaces,  # method, window, concurrency
+    # Short records pair against the incumbent inside its
+    # window; long records past it carry candidate scores and
+    # answer positions only.
+    records=measured_records,
+    evaluated_at="2027-01-01T09:00:00Z",
+    thresholds={"required_slices": ["general", "code", "math"]},
+)
+print(context["verdict"], context["reasons"])
+
 from fde_toolkit import evaluate_canary
 
 decision = evaluate_canary(
@@ -1310,6 +1381,47 @@ print(decision["verdict"], decision["reasons"])
   that promote and the undeclared slice family that promotes
   as a documented limit. No model was served and no token was
   routed for that eval.
+  A widened context window fails in quiet ways too: a scaling
+  factor that does not match the extension leaves positions
+  past the trained range encoded by a rule nobody evaluated; a
+  needle test that only probes the near half of the window
+  promotes a far end that was never measured, and retrieval
+  degrades with position before it fails outright; the KV
+  cache grows linearly with the window, so a window that fits
+  one sequence refuses the concurrency the surface was sized
+  for; a sliding window below the advertised context drops
+  early tokens out of attention while the launch note claims
+  the full span; and silent truncation turns an overlong
+  prompt into a shorter prompt with material missing instead
+  of an error. The gate checks identity and architecture
+  agreement, extension factor against its ceiling, scaling
+  method with the factor matched to the extension, effective
+  RoPE theta and YaRN attention factor recomputed from the
+  method, sliding window and overflow policy, and declared
+  KV bytes recomputed from the architecture, plus surface
+  method and window support and planned concurrency at the
+  full window inside device memory. Records count only when
+  pinned to both versions in the candidate environment and
+  split at the incumbent window: long records must reach the
+  coverage floor, cover every position bucket past the
+  incumbent window, and clear long and worst bucket score
+  floors with position degradation inside its bound, while
+  short records must clear paired quality per slice as well
+  as overall, latency ratio, output length, and error rate
+  bounds, with declared long numbers recomputed from the
+  records. Prompts past the window, baseline measurements on
+  long records, and answer positions outside the prompt
+  reject as records that cannot describe the run. The gate
+  cannot prove the scores came from the declared model, that
+  the long records probe material as hard as production
+  documents, or that the measured prompts cover production
+  traffic, and position buckets are prompt length bands, so
+  answer material should sit across the prompt.
+  `eval/run_context_gate_eval.py` measures the decision rule
+  on seeded synthetic scenarios, including clean near misses
+  that promote and the undeclared slice family that promotes
+  as a documented limit. No model was served and no long
+  prompt was run for that eval.
 - Templates leave unfilled `{{placeholders}}` visible. A half-filled
   deployment doc should look half-filled.
 - Evidence bundles make a gate decision auditable after the fact. A

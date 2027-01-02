@@ -1,5 +1,129 @@
 # Changelog
 
+## 0.22.0 - 2027-01-02
+
+Long context extension promotion gate. The routing gate
+judges how tokens spread over experts and the scheduler gate
+judges how requests are batched, but nothing decided whether
+a widened context window may replace the incumbent window on
+the same model. A scaling factor that does not match the
+extension leaves positions past the trained range encoded by
+a rule nobody evaluated. A needle test that only probes the
+near half of the window promotes a far end that was never
+measured, and retrieval degrades with position before it
+fails outright. The KV cache grows linearly with the window,
+so a window that fits one sequence can refuse the
+concurrency the surface was sized for. A sliding window
+below the advertised context drops early tokens out of
+attention while the launch note claims the full span, and
+silent truncation turns an overlong prompt into a shorter
+prompt with material missing instead of an error. Short
+prompt quality can also regress under the new position
+scaling, which a long only eval never sees. None of these
+raise an error at load time; the model serves, the window
+reads larger in the config, and answers lose the far context
+they were sold on.
+
+- New `fde_toolkit.context_gate` module.
+  `evaluate_context_promotion` takes candidate identity,
+  incumbent identity, the serving surfaces that will run the
+  configuration, measured records pinned to both versions
+  with prompt length, answer position, and scores, latency,
+  output length, and success per side where the incumbent
+  window can hold the prompt, and a stated evaluation time,
+  and returns promote, hold, or reject. Candidate and
+  incumbent must agree on model name, version, and digest,
+  tokenizer digest, environment, and architecture (layer
+  count, KV head count, head dimension, original trained
+  context, original RoPE theta), with different
+  configuration digests and versions; a disagreement
+  rejects.
+- Extension shape is checked before any record is read. The
+  candidate window must exceed both the incumbent window
+  and the original trained context, inside an extension
+  factor ceiling (8 by default). The scaling method must be
+  known (linear, dynamic NTK, YaRN; none rejects) and the
+  declared scaling factor must match the extension factor,
+  candidate window over original context. The declared
+  effective RoPE theta must recompute from the method:
+  unchanged for linear and YaRN, scaled by the factor to the
+  power head dimension over head dimension minus two for
+  dynamic NTK. A YaRN candidate must declare the attention
+  factor 0.1 times the natural log of the scaling factor
+  plus one. The head dimension must be even. A sliding
+  window below the advertised context rejects unless the
+  caller explicitly allows it, and an overflow policy that
+  silently truncates instead of rejecting rejects.
+- Cache arithmetic must recompute. Declared KV bytes per
+  token must equal two times layers times KV heads times
+  head dimension times bytes per element, declared KV bytes
+  at the candidate window must equal that times the window,
+  and the declared extension factor must recompute. A
+  headline number the arithmetic does not support rejects,
+  whatever its value.
+- Every declared serving surface must agree with the
+  candidate on environment, model digest, and tokenizer
+  digest, must support the candidate scaling method and the
+  full candidate window, and must hold its planned
+  concurrent sequences at the full window, padded up to its
+  KV block size, plus resident non cache bytes inside a
+  headroom fraction of device memory (0.95 by default). A
+  candidate configuration already resident on a surface
+  rejects. Required surfaces can be named, duplicate surface
+  names hold, and omitting the surface list holds.
+- Only records pinned to the candidate and incumbent
+  versions in the candidate environment count, with
+  configuration digests checked when present; a digest
+  disagreement rejects, and records of another version or
+  environment are reported and hold. Duplicate case ids
+  hold. Records split at the incumbent window: short inside
+  it, long past it. A prompt past the candidate window,
+  prompt plus output past the window either side claims, an
+  answer position outside the prompt, or baseline
+  measurements on a long record the incumbent window cannot
+  hold rejects, because those records cannot describe the
+  run they claim.
+- Long evidence must cover the window it sells. The longest
+  measured prompt must reach a coverage floor of the
+  candidate window (0.95 by default, a hold when unmeasured
+  rather than a reject), every position bucket past the
+  incumbent window must hold a stated minimum of long
+  records, the long score overall and the worst bucket score
+  must clear stated floors by interval, and the score drop
+  from the first long bucket to the last must stay inside a
+  degradation bound. Declared long score mean, worst bucket
+  score, maximum prompt, and position coverage must
+  recompute from the records.
+- Short records judge regression under the new position
+  scaling: quality overall and per slice, latency ratio,
+  output token ratio, and error rate delta by interval
+  against stated margins, with a long record p95 latency
+  budget when stated, so a candidate that buys long context
+  by damaging ordinary prompts does not promote.
+- The measurement must sit inside a maximum age at the
+  stated evaluation time, and the recorded rollback
+  configuration must be the incumbent configuration. The
+  gate fails closed to hold on missing, duplicated,
+  malformed, or undersized evidence, and a measured reject
+  still reports next to the holds. It cannot prove the
+  scores came from the declared model, that the long records
+  probe material as hard as production documents, or that
+  the measured prompts cover production traffic; position
+  buckets are prompt length bands, so answer material
+  should sit across the prompt, and the cache arithmetic
+  counts one key and one value vector per layer and KV head.
+- CLI: `fde-toolkit context-gate CONFIG [--json]`, exit code
+  0 promote, 2 hold, 3 reject, with a synthetic example
+  config. The demo runs the gate on synthetic short and long
+  records and labels them synthetic.
+  `eval/run_context_gate_eval.py` measures the decision rule
+  on seeded synthetic scenarios: 42 families at 20 scenarios
+  each, clean near misses that promote, measured violations
+  that reject, missing or unmeasured evidence that holds,
+  and the undeclared slice family that promotes as a
+  documented limit. No model was served and no long prompt
+  was run for that eval.
+
 ## 0.21.0 - 2027-01-02
 
 Mixture of experts routing promotion gate. The scheduler gate

@@ -1672,3 +1672,166 @@ def synthetic_routing_gate_inputs() -> dict:
             "max_p95_latency_ms": 1200,
         },
     }
+
+
+def synthetic_context_gate_inputs() -> dict:
+    """Context promotion inputs, invented configuration and records.
+
+    A candidate YaRN configuration widening an invented model
+    from its original 8192 token context to 32768 tokens
+    replaces an incumbent at the original window. Forty five
+    short synthetic records inside the incumbent window show a
+    small quality gain on every slice at about two percent
+    latency overhead, and forty five long synthetic records
+    past the incumbent window reach near the far end of the
+    candidate window with retrieval scores easing from the
+    first long bucket to the last, and both surfaces can hold
+    their planned concurrency at the full window, so the demo
+    verdict is promote. The declared headline numbers are
+    computed from the invented records here so they recompute.
+    Every number is invented; no model was served and no long
+    prompt was run.
+    """
+    model_digest = _synthetic_digest("support-model-2.0.0")
+    tokenizer_digest = _synthetic_digest("support-tokenizer-files")
+    candidate_digest = _synthetic_digest("support-context-1.1.0")
+    baseline_digest = _synthetic_digest("support-context-1.0.0")
+    slices = ("general", "code", "math")
+    records = []
+    for index in range(45):
+        baseline_score = 0.85 + ((index * 7) % 5) * 0.002
+        baseline_latency = 900.0 + (index % 7) * 10.0
+        records.append({
+            "case_id": f"syn-context-short-{index + 1}",
+            "slice": slices[index % 3],
+            "candidate_version": "1.1.0",
+            "baseline_version": "1.0.0",
+            "environment": "production",
+            "candidate_digest": candidate_digest,
+            "baseline_digest": baseline_digest,
+            "prompt_tokens": 2000 + (index % 15) * 350,
+            "answer_position_tokens": (
+                500 + (index % 10) * 300) % 1900,
+            "candidate_score": round(
+                baseline_score + 0.006 - (index % 3) * 0.001, 6),
+            "baseline_score": round(baseline_score, 6),
+            "candidate_latency_ms": round(
+                baseline_latency
+                * (1.02 + ((index % 3) - 1) * 0.005), 3),
+            "baseline_latency_ms": baseline_latency,
+            "candidate_output_tokens": 256,
+            "baseline_output_tokens": 256,
+            "candidate_success": index % 30 != 29,
+            "baseline_success": index % 30 != 29,
+        })
+    for index in range(45):
+        prompt = 9000 + index * 530
+        bucket = min(3, prompt * 4 // 32768)
+        score = 0.90 - 0.02 * max(0, bucket - 1) \
+            + ((index * 3) % 3) * 0.002
+        records.append({
+            "case_id": f"syn-context-long-{index + 1}",
+            "slice": slices[index % 3],
+            "candidate_version": "1.1.0",
+            "baseline_version": "1.0.0",
+            "environment": "production",
+            "candidate_digest": candidate_digest,
+            "baseline_digest": baseline_digest,
+            "prompt_tokens": prompt,
+            "answer_position_tokens": (index * 977) % prompt,
+            "candidate_score": round(score, 6),
+            "candidate_latency_ms": round(
+                1800.0 + prompt * 0.04 + (index % 5) * 10.0, 3),
+            "candidate_output_tokens": 256,
+            "candidate_success": index % 30 != 29,
+        })
+    long_records = [r for r in records
+                    if r["prompt_tokens"] > 8192]
+    bucket_scores: dict[int, list[float]] = {}
+    for record in long_records:
+        bucket = min(3, record["prompt_tokens"] * 4 // 32768)
+        bucket_scores.setdefault(bucket, []).append(
+            record["candidate_score"])
+    max_prompt = max(r["prompt_tokens"] for r in records)
+    identity = {
+        "environment": "production",
+        "model_name": "support-model",
+        "model_version": "2.0.0",
+        "model_digest": model_digest,
+        "tokenizer_digest": tokenizer_digest,
+    }
+    architecture = {
+        "num_layers": 32,
+        "num_kv_heads": 8,
+        "head_dim": 128,
+        "original_context_tokens": 8192,
+        "rope_theta": 500000.0,
+    }
+    return {
+        "candidate": {
+            "name": "support-context",
+            "version": "1.1.0",
+            **identity,
+            "config_digest": candidate_digest,
+            **architecture,
+            "max_context_tokens": 32768,
+            "scaling_method": "yarn",
+            "scaling_factor": 4.0,
+            "declared_effective_rope_theta": 500000.0,
+            "declared_attention_factor": round(
+                0.1 * math.log(4.0) + 1.0, 6),
+            "overflow_policy": "reject",
+            "kv_bytes_per_element": 2,
+            "declared_extension_factor": 4.0,
+            "declared_kv_bytes_per_token": 131072,
+            "declared_kv_bytes_at_max_context": 4294967296,
+            "declared_long_score_mean": round(
+                sum(r["candidate_score"] for r in long_records)
+                / len(long_records), 6),
+            "declared_worst_bucket_score": round(
+                min(sum(values) / len(values)
+                    for values in bucket_scores.values()), 6),
+            "declared_max_prompt_tokens": max_prompt,
+            "declared_position_coverage_fraction": round(
+                max_prompt / 32768, 6),
+            "measured_at": "2026-12-30T09:00:00Z",
+            "rollback_config_digest": baseline_digest,
+        },
+        "baseline": {
+            "name": "support-context",
+            "version": "1.0.0",
+            **identity,
+            "config_digest": baseline_digest,
+            **architecture,
+            "max_context_tokens": 8192,
+            "scaling_method": "none",
+            "scaling_factor": 1.0,
+        },
+        "surfaces": [
+            {
+                "name": name,
+                "environment": "production",
+                "model_digest": model_digest,
+                "tokenizer_digest": tokenizer_digest,
+                "supported_scaling_methods": [
+                    "linear", "dynamic_ntk", "yarn"],
+                "max_context_supported": 65536,
+                "kv_block_size_tokens": 16,
+                "concurrent_sequences": concurrent,
+                "device_memory_bytes": 80_000_000_000,
+                "resident_non_kv_bytes": 20_000_000_000,
+                "resident_config_digests": [baseline_digest],
+            }
+            for name, concurrent in (("support-api", 8),
+                                     ("support-worker", 4))
+        ],
+        "records": records,
+        "evaluated_at": "2027-01-01T09:00:00Z",
+        "thresholds": {
+            "required_environment": "production",
+            "required_slices": ["general", "code", "math"],
+            "required_surfaces": ["support-api",
+                                  "support-worker"],
+            "max_p95_latency_ms": 4000,
+        },
+    }
