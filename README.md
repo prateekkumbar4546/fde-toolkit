@@ -52,7 +52,15 @@ against the sequence cap and longest prompt, chunked prefill
 leaving decode room, KV capacity recomputed from memory
 arithmetic, admission guarantee and overcommit, swap space,
 priority aging, and peak measurements checked against the caps
-they claim to run under, and the paper trail from
+they claim to run under, a confidence calibration promotion
+gate that decides whether a recalibration may replace the
+incumbent calibration on the same model, on mapping shape and
+monotonicity, fit provenance disjoint from the eval cases,
+declared calibration numbers recomputed from the paired
+records at the declared bin count, expected calibration error
+judged by a deterministic paired bootstrap interval, per slice
+calibration, skill against the base rate, selective coverage,
+and high confidence error rate, and the paper trail from
 discovery to handoff.
 
 ## What is inside
@@ -80,6 +88,7 @@ discovery to handoff.
 | `speculative_gate` | Speculative decoding promotion gate: candidate and incumbent agreement on target model, tokenizer, target parameter count, vocabulary, context, and environment, draft trained for the serving target, draft vocabulary equal to the target vocabulary and draft context covering the target context, draft parameter fraction and draft length ceilings, verification mode checked against the sampling mode so unverified output and greedy match under sampling reject, pairing memory arithmetic with a headroom floor, serving surfaces checked for speculative support, maximum draft length, and resident memory after the swap, acceptance counts checked against the speculation arithmetic (accepted at most proposed, proposed at most draft length times steps, output at most accepted plus one per step) with a declared acceptance rate matched to the records, and paired records pinned to both versions judged by interval on acceptance rate, quality overall and per slice, latency ratio against a speedup ceiling and p95, output token ratio, and error rate delta, verdict promote, hold, or reject |
 | `prompt_cache_gate` | Prompt cache promotion gate: candidate and incumbent agreement on model, tokenizer, and environment, stable prefix at or past the minimum cacheable length with the unaligned block tail under a ceiling, time to live under a ceiling, shared cache refused in a multi tenant deployment, cached price below the full input price with expected reads per write clearing the pricing break even, serving surfaces checked for prompt caching support, maximum prefix length, time to live room, and cache capacity after adding the prefix, token accounting checked per record (cached plus uncached equals prompt, write at most uncached, cached at most the block aligned cacheable prefix, no cached reads below the minimum cacheable length, reads only from the candidate namespace with entry age inside the time to live, declared cost matched to cost recomputed at the stated prices, declared hit rate matched to the aggregate), and paired records pinned to both versions judged by interval on cache hit rate, input cost savings fraction, quality overall and per slice, latency ratio and p95, output token ratio, and error rate delta, verdict promote, hold, or reject |
 | `scheduler_gate` | Continuous batching scheduler promotion gate: candidate and incumbent agreement on model, tokenizer, environment, and maximum model length, batched token budget covering one decode token per admitted sequence and, without chunked prefill, the longest prompt, prefill chunk cap leaving decode room, longest prompt plus output inside the context, KV capacity recomputed from memory fraction, weights, reserve, and KV bytes per token with declared capacity and block count checked against it, usable capacity after the watermark holding a guaranteed fraction of the sequence cap at full length with overcommit against p95 sequence length under a ceiling, swap space for one full length sequence under swap preemption, priority aging under a ceiling, serving surfaces checked for continuous batching support, sequence and token budget maxima, block size support, and GPU memory, peak measurements checked per record against the sequence cap, token budget, usable capacity, and block count with fragmentation past one partial block per sequence refused, queue wait inside time to first token inside latency, declared throughput gain matched to the records, and paired records pinned to both versions judged by interval on throughput ratio, latency and slice latency, time to first token, queue wait, preemptions, quality overall and per slice, output token ratio, and error rate delta, verdict promote, hold, or reject |
+| `calibration_gate` | Confidence calibration promotion gate: candidate and incumbent agreement on model, tokenizer, and environment, mapping shape checked as arithmetic (temperature inside bounds and not exactly one, positive Platt slope, isotonic or binned edges strictly increasing with non-decreasing values), fit dataset and fit record ids disjoint from the eval cases with a fit sample minimum, serving surfaces checked for method support and bin limit, declared ECE, Brier, mean confidence, and accuracy recomputed from the paired records at the declared bin count, ECE judged by a deterministic paired bootstrap interval against a ceiling with a straddling interval holding for more records, maximum bin gap, signed gap, per slice ECE and signed gap, Brier and log loss skill against the base rate, confidence AUC and sharpness against a near constant mapping, selective coverage and covered accuracy at a stated threshold, high confidence error rate, bin accuracy monotonicity, and paired ECE and Brier improvement intervals against the incumbent, verdict promote, hold, or reject |
 | `canary` | Canary rollout decision: baseline vs canary trace and RAG signals against guardrail deltas (error rate, p95 latency, cost, faithfulness, recall), verdict promote, hold, or rollback, failing closed to hold on missing or undersized evidence |
 | `templates` | Eight Markdown templates from customer discovery to success review |
 | `synthetic` | Deterministic synthetic data for the demo and tests, labelled synthetic everywhere it appears |
@@ -230,6 +239,13 @@ fde-toolkit prompt-cache-gate examples/synthetic-prompt-cache-gate-config.json
 # identity, serving surfaces, and paired records in a JSON
 # config (exit code 0 = promote, 2 = hold, 3 = reject)
 fde-toolkit scheduler-gate examples/synthetic-scheduler-gate-config.json
+
+# Calibration promotion gate: promote, hold, or reject a
+# confidence recalibration against the incumbent calibration
+# on the same model from candidate and incumbent identity,
+# serving surfaces, and paired records in a JSON config
+# (exit code 0 = promote, 2 = hold, 3 = reject)
+fde-toolkit calibration-gate examples/synthetic-calibration-gate-config.json
 
 # Templates: list them, or render one into a project folder
 fde-toolkit templates list
@@ -711,6 +727,44 @@ scheduler = evaluate_scheduler_promotion(
 )
 print(scheduler["verdict"], scheduler["reasons"])
 
+from fde_toolkit import evaluate_calibration_promotion
+
+calibration = evaluate_calibration_promotion(
+    candidate={"name": "support-calibration", "version": "1.1.0",
+               "environment": "production",
+               "model_name": "support-model",
+               "model_version": "2.0.0",
+               "model_digest": model_digest,
+               "tokenizer_digest": tokenizer_files_digest,
+               "config_digest": candidate_calibration_digest,
+               "method": "temperature", "temperature": 1.35,
+               "ece_bins": 10,
+               "fit_dataset_digest": fit_dataset_digest,
+               "eval_dataset_digest": eval_dataset_digest,
+               "fit_sample_count": 2000,
+               "fitted_at": "2026-12-20T09:00:00Z",
+               "measured_at": "2026-12-30T09:00:00Z",
+               "declared_ece": 0.005, "declared_brier": 0.148,
+               "declared_mean_confidence": 0.782,
+               "declared_accuracy": 0.783,
+               "rollback_config_digest":
+                   baseline_calibration_digest},
+    baseline={"name": "support-calibration", "version": "1.0.0",
+              "environment": "production",
+              "model_name": "support-model",
+              "model_version": "2.0.0",
+              "model_digest": model_digest,
+              "tokenizer_digest": tokenizer_files_digest,
+              "config_digest": baseline_calibration_digest,
+              "method": "none"},
+    surfaces=serving_surfaces,  # method support, bin limit
+    # Only records pinned to both versions in production count.
+    records=paired_records,  # confidence per side, correct flag
+    evaluated_at="2027-01-01T09:00:00Z",
+    thresholds={"required_slices": ["general", "code"]},
+)
+print(calibration["verdict"], calibration["reasons"])
+
 from fde_toolkit import evaluate_canary
 
 decision = evaluate_canary(
@@ -1119,6 +1173,35 @@ print(decision["verdict"], decision["reasons"])
   on seeded synthetic scenarios, including the undeclared
   slice family that promotes as a documented limit. No model
   was served and no scheduler ran for that eval.
+  A recalibration fails in quiet ways too: the mapping is
+  fitted on the eval cases, so the reported calibration error
+  measures memorization; the headline ECE is copied from an
+  older run or computed at a bin count nobody declared, so it
+  does not recompute from the records; a constant confidence
+  near the base rate posts a small ECE while ranking nothing;
+  one slice stays overconfident while the average looks fine;
+  or high confidence answers get less reliable while the
+  average gap improves. The gate checks identity agreement,
+  mapping shape and monotonicity, fit provenance disjoint
+  from the eval cases, and surface method support and bin
+  limit. Declared ECE, Brier, mean confidence, and accuracy
+  must recompute from the paired records at the declared bin
+  count, ECE is judged by a deterministic paired bootstrap
+  interval against a ceiling, and maximum bin gap, signed
+  gap, per slice calibration, Brier and log loss skill
+  against the base rate, confidence AUC and sharpness,
+  selective coverage and covered accuracy, high confidence
+  error rate, bin accuracy monotonicity, and paired ECE and
+  Brier improvement intervals must each clear their bound.
+  The gate cannot prove the correctness labels are right,
+  that the fit ids supplied are the whole fit set, or that
+  the eval slices cover production traffic, and ECE values
+  compare only at the same bin count.
+  `eval/run_calibration_gate_eval.py` measures the decision
+  rule on seeded synthetic scenarios, including clean near
+  misses that promote and the undeclared slice family that
+  promotes as a documented limit. No model was served and
+  no answer was scored for that eval.
 - Templates leave unfilled `{{placeholders}}` visible. A half-filled
   deployment doc should look half-filled.
 - Evidence bundles make a gate decision auditable after the fact. A
@@ -1482,6 +1565,20 @@ Requires Python 3.10 or newer. No runtime dependencies.
   production including the longest contexts, and set the
   speedup ceiling and acceptance floor before looking at the
   verdict.
+- Calibration gate records are only as honest as the labels
+  and confidence stream supplied. The gate recomputes every
+  headline number from the paired records and checks fit
+  provenance as declared, but it cannot prove the correctness
+  labels are right, that the fit ids supplied are the whole
+  fit set, that confidence came from the declared mapping, or
+  that the eval slices cover production traffic. ECE depends
+  on the declared bin count, so compare ECE only at the same
+  bin count; Brier and log loss skill and AUC are bin free
+  cross checks. The bootstrap resamples cases as if they were
+  independent, so clustered cases make its intervals
+  optimistic, and slices below the slice minimum are reported
+  but not judged unless named in `required_slices`. Set the
+  ceilings and minimums before looking at the records.
 - The readiness checklist is a starting point. Add the items your
   regulated customers require, and keep the required flags honest.
 - An unsigned evidence bundle proves a record was not casually

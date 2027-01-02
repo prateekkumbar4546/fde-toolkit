@@ -12,7 +12,9 @@ config JSON file, a flag readiness config JSON file, a tokenizer
 pinning config JSON file, a quantization promotion config JSON
 file, an adapter promotion config JSON file, a speculative
 decoding promotion config JSON file, a prompt cache promotion
-config JSON file, and the Markdown templates.
+config JSON file, a scheduler promotion config JSON file, a
+calibration promotion config JSON file, and the Markdown
+templates.
 """
 
 from __future__ import annotations
@@ -82,6 +84,10 @@ from .scheduler_gate import (
     evaluate_scheduler_promotion,
     format_scheduler_gate,
 )
+from .calibration_gate import (
+    evaluate_calibration_promotion,
+    format_calibration_gate,
+)
 from .gate import evaluate_gate, format_gate
 from .prompt_registry import PromptRegistry
 from .rag_eval import RagCase, evaluate_rag_dataset
@@ -108,6 +114,7 @@ from .synthetic import (
     synthetic_speculative_gate_inputs,
     synthetic_prompt_cache_gate_inputs,
     synthetic_scheduler_gate_inputs,
+    synthetic_calibration_gate_inputs,
     synthetic_registry,
     synthetic_traces,
 )
@@ -174,6 +181,8 @@ def run_demo(as_json: bool = False) -> dict:
         **synthetic_prompt_cache_gate_inputs())
     scheduler_gate = evaluate_scheduler_promotion(
         **synthetic_scheduler_gate_inputs())
+    calibration_gate = evaluate_calibration_promotion(
+        **synthetic_calibration_gate_inputs())
     report = {
         "data_label": SYNTHETIC_LABEL,
         "rag_eval": {
@@ -210,6 +219,7 @@ def run_demo(as_json: bool = False) -> dict:
         "speculative_gate": speculative_gate,
         "prompt_cache_gate": prompt_cache_gate,
         "scheduler_gate": scheduler_gate,
+        "calibration_gate": calibration_gate,
         "templates": [row["name"] for row in list_templates()],
     }
     if as_json:
@@ -390,6 +400,17 @@ def run_demo(as_json: bool = False) -> dict:
     print("promotes. A token budget below the sequence cap, a")
     print("declared capacity the bytes do not support, or a slice")
     print("starved to buy the average would reject it instead.")
+    print()
+    print("== Calibration gate (synthetic paired records) ==")
+    print(format_calibration_gate(calibration_gate))
+    print("Six hundred paired synthetic records put the")
+    print("temperature scaled candidate at an ECE of 0.005")
+    print("against 0.080 for the uncalibrated incumbent, with")
+    print("declared numbers recomputing from the records and")
+    print("the fit disjoint from the eval cases, so it")
+    print("promotes. A fit on the eval cases, a headline ECE")
+    print("the records do not support, or a slice left")
+    print("overconfident would reject it instead.")
     print()
     print("== Templates ==")
     for name in report["templates"]:
@@ -943,6 +964,47 @@ def _cmd_scheduler_gate(args: argparse.Namespace) -> int:
         _print_json(report)
     else:
         print(format_scheduler_gate(report))
+    # Exit codes let CI tell the three verdicts apart: 0 promote,
+    # 2 hold, 3 reject.
+    return {"promote": 0, "hold": 2, "reject": 3}[report["verdict"]]
+
+
+def _load_calibration_gate_config(path: str) -> dict:
+    config = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(config, dict):
+        raise ValueError(
+            "calibration gate config must be a JSON object")
+    known = {"candidate", "baseline", "surfaces", "records",
+             "evaluated_at", "thresholds", "_label", "data_label"}
+    unknown = sorted(set(config) - known)
+    if unknown:
+        raise ValueError(
+            f"unknown calibration gate config keys: "
+            f"{', '.join(unknown)}")
+    for key in ("candidate", "baseline", "thresholds"):
+        if config.get(key) is not None \
+                and not isinstance(config[key], dict):
+            raise ValueError(
+                f"calibration gate config {key} must be a JSON "
+                "object")
+    for key in ("surfaces", "records"):
+        if config.get(key) is not None \
+                and not isinstance(config[key], list):
+            raise ValueError(
+                f"calibration gate config {key} must be a JSON "
+                "list")
+    return {key: config.get(key) for key in (
+        "candidate", "baseline", "surfaces", "records",
+        "evaluated_at", "thresholds")}
+
+
+def _cmd_calibration_gate(args: argparse.Namespace) -> int:
+    report = evaluate_calibration_promotion(
+        **_load_calibration_gate_config(args.file))
+    if args.json:
+        _print_json(report)
+    else:
+        print(format_calibration_gate(report))
     # Exit codes let CI tell the three verdicts apart: 0 promote,
     # 2 hold, 3 reject.
     return {"promote": 0, "hold": 2, "reject": 3}[report["verdict"]]
@@ -1553,6 +1615,22 @@ def build_parser() -> argparse.ArgumentParser:
     )
     scheduler_gate.add_argument("--json", action="store_true")
     scheduler_gate.set_defaults(func=_cmd_scheduler_gate)
+
+    calibration_gate = sub.add_parser(
+        "calibration-gate",
+        help="promote, hold, or reject a confidence "
+        "recalibration against the incumbent calibration on "
+        "the same model from candidate and incumbent identity, "
+        "serving surfaces, and paired records in a JSON config "
+        "(exit code 0 = promote, 2 = hold, 3 = reject)",
+    )
+    calibration_gate.add_argument(
+        "file",
+        help="JSON object with candidate, baseline, surfaces, "
+        "records, evaluated_at, and optional thresholds",
+    )
+    calibration_gate.add_argument("--json", action="store_true")
+    calibration_gate.set_defaults(func=_cmd_calibration_gate)
 
     evidence = sub.add_parser(
         "evidence",

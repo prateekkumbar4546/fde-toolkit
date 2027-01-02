@@ -1,5 +1,110 @@
 # Changelog
 
+## 0.20.0 - 2027-01-01
+
+Confidence calibration promotion gate. The scheduler gate
+judges how requests are batched and the checkpoint gate judges
+which weights serve, but nothing decided whether a
+recalibration may replace the incumbent calibration on the
+same model. The mapping may be fitted on the eval cases
+themselves, so the reported calibration error measures
+memorization. The headline expected calibration error may be
+copied from an older run or computed at a bin count nobody
+declared, so it does not recompute from the records. A
+constant confidence near the base rate can post a small
+calibration error while ranking nothing. One slice can stay
+badly overconfident while the average looks fine, and high
+confidence answers can get less reliable while the average
+gap improves. None of these raise an error at load time; the
+deployment just thresholds, auto-approves, and abstains on a
+number that does not mean what it says.
+
+- New `fde_toolkit.calibration_gate` module.
+  `evaluate_calibration_promotion` takes candidate identity,
+  incumbent identity, the serving surfaces that will run the
+  mapping, paired records of the same cases under both
+  mappings with a confidence per side and a correctness flag,
+  and a stated evaluation time, and returns promote, hold, or
+  reject. Candidate and incumbent must agree on model name,
+  version, and digest, tokenizer digest, and environment,
+  with different configuration digests and different
+  versions; a disagreement rejects.
+- Mapping shape is checked before any record is read. The
+  method must be named and known (temperature, platt,
+  isotonic, binned); temperature must sit inside bounds
+  (0.10 to 10 by default) and must not be exactly one, a
+  Platt slope must be positive and not the identity mapping,
+  and isotonic or binned edges must increase strictly inside
+  [0, 1] with mapped values non-decreasing inside [0, 1].
+  The declared ECE bin count must sit inside a band (5 to 20
+  by default), where ECE cannot be shrunk by bin choice
+  alone.
+- Fit provenance must be disjoint from the evidence. The fit
+  dataset digest must differ from the eval dataset digest,
+  declared fit record ids must not overlap eval case ids,
+  the fit sample must clear a minimum (500 by default), and
+  the fit must predate the measurement. Fitting on the eval
+  cases rejects.
+- Every declared serving surface must agree with the
+  candidate on environment, model digest, and tokenizer
+  digest, must list the candidate method as supported, and
+  must accept the declared bin count. A candidate mapping
+  already resident on a surface rejects. Required surfaces
+  can be named, duplicate surface names hold, and omitting
+  the surface list holds.
+- Only paired records pinned to the candidate and incumbent
+  versions in the candidate environment count, with
+  configuration digests checked when present; a digest
+  disagreement rejects, and records of another version or
+  environment are reported and hold. Duplicate case ids
+  hold, and confidences outside [0, 1] reject.
+- Declared ECE, Brier score, mean confidence, and accuracy
+  must recompute from the candidate records at the declared
+  bin count within a tolerance (0.002 by default). A
+  headline number the records do not support rejects,
+  whatever its value.
+- ECE is judged by a deterministic paired bootstrap
+  interval (400 resamples, fixed seed by default; records
+  sharing both confidences and correctness are grouped and
+  drawn from the multinomial the record bootstrap implies)
+  against a ceiling (0.05 by default): an interval entirely
+  past it rejects, one straddling it holds for more
+  records. Maximum bin gap (0.10), signed gap (0.03), per
+  slice ECE (0.08) and signed gap (0.05), Brier skill
+  against the base rate (0.02), log loss skill (0.0),
+  confidence AUC (0.65), confidence spread and largest
+  single value share, selective coverage and covered
+  accuracy at a stated threshold, high confidence error
+  rate (0.15 at 0.90), and bin accuracy monotonicity must
+  each clear their bound, so a near constant mapping, an
+  abstaining mapping, and a mapping whose high confidence
+  answers are unreliable cannot promote on the average.
+- Improvement over the incumbent is paired: the bootstrap
+  interval on the ECE difference must sit at or below the
+  negative of a minimum improvement (0.005 by default) and
+  the interval on the Brier difference at or below its
+  maximum (0.0 by default). Straddling intervals hold.
+  Measurement and fit recency and a rollback configuration
+  equal to the incumbent close the gate.
+- Wired into the package exports, the demo, and a new
+  `calibration-gate` CLI subcommand (exit code 0 promote,
+  2 hold, 3 reject) reading a JSON config, with a synthetic
+  example config. The synthetic candidate is temperature
+  scaled over 600 paired records at ECE 0.005 against 0.080
+  for the uncalibrated incumbent, so the demo verdict is
+  promote; every number is invented and no answer was
+  scored.
+- `eval/run_calibration_gate_eval.py` measures the decision
+  rule on 37 seeded synthetic families at 20 scenarios each
+  (740 scenarios): clean and near miss families promote
+  with no false positives, measured violations reject, thin
+  or missing evidence holds, and the undeclared slice
+  family promotes as a documented limit. The gate cannot
+  prove the correctness labels are right, that the fit ids
+  supplied are the whole fit set, or that the eval slices
+  cover production traffic, and ECE compares only at the
+  same bin count.
+
 ## 0.19.0 - 2027-01-01
 
 Continuous batching scheduler promotion gate. The prompt cache

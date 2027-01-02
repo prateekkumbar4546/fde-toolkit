@@ -1394,3 +1394,130 @@ def synthetic_scheduler_gate_inputs() -> dict:
             "max_p95_ttft_ms": 400,
         },
     }
+
+
+def synthetic_calibration_gate_inputs() -> dict:
+    """Calibration promotion inputs, invented mapping and records.
+
+    A temperature scaled candidate replaces an uncalibrated
+    incumbent for an invented model. Six hundred paired
+    synthetic records sit at six confidence levels (0.55 to 0.97,
+    one hundred records each) with correctness counts matching each
+    level closely, while the incumbent states confidence about
+    ten points higher on the same answers, so the candidate
+    calibration error is small, the incumbent error is not, and
+    both surfaces support temperature scaling, so the demo
+    verdict is promote. The declared headline numbers are
+    computed from the invented records here so they recompute.
+    Every number is invented; no model was served and no answer
+    was scored.
+    """
+    model_digest = _synthetic_digest("support-model-2.0.0")
+    tokenizer_digest = _synthetic_digest("support-tokenizer-files")
+    candidate_digest = _synthetic_digest(
+        "support-calibration-1.1.0")
+    baseline_digest = _synthetic_digest(
+        "support-calibration-1.0.0")
+    levels = ((0.55, 56), (0.65, 65), (0.75, 74), (0.85, 85),
+              (0.92, 93), (0.97, 97))
+    records = []
+    index = 0
+    for confidence, correct_count in levels:
+        for position in range(100):
+            index += 1
+            records.append({
+                "case_id": f"syn-calibration-{index}",
+                "slice": "general" if index % 2 else "code",
+                "candidate_version": "1.1.0",
+                "baseline_version": "1.0.0",
+                "environment": "production",
+                "candidate_digest": candidate_digest,
+                "baseline_digest": baseline_digest,
+                "candidate_confidence": confidence,
+                "baseline_confidence": round(
+                    min(0.99, confidence + 0.10), 2),
+                "correct": position < correct_count,
+            })
+    bins = 10
+    bin_count = [0] * bins
+    bin_conf = [0.0] * bins
+    bin_hit = [0] * bins
+    brier = 0.0
+    for record in records:
+        conf = record["candidate_confidence"]
+        hit = int(record["correct"])
+        slot = min(bins - 1, int(conf * bins))
+        bin_count[slot] += 1
+        bin_conf[slot] += conf
+        bin_hit[slot] += hit
+        brier += (conf - hit) ** 2
+    total = len(records)
+    ece = sum(
+        (bin_count[slot] / total)
+        * abs(bin_hit[slot] / bin_count[slot]
+              - bin_conf[slot] / bin_count[slot])
+        for slot in range(bins) if bin_count[slot])
+    identity = {
+        "environment": "production",
+        "model_name": "support-model",
+        "model_version": "2.0.0",
+        "model_digest": model_digest,
+        "tokenizer_digest": tokenizer_digest,
+    }
+    return {
+        "candidate": {
+            "name": "support-calibration",
+            "version": "1.1.0",
+            **identity,
+            "config_digest": candidate_digest,
+            "method": "temperature",
+            "temperature": 1.35,
+            "ece_bins": bins,
+            "fit_dataset_digest": _synthetic_digest(
+                "support-calibration-fit-data"),
+            "eval_dataset_digest": _synthetic_digest(
+                "support-calibration-eval-data"),
+            "fit_sample_count": 2000,
+            "fit_record_ids": [
+                f"syn-calibration-fit-{i}" for i in range(1, 6)],
+            "fitted_at": "2026-12-20T09:00:00Z",
+            "measured_at": "2026-12-30T09:00:00Z",
+            "declared_ece": round(ece, 6),
+            "declared_brier": round(brier / total, 6),
+            "declared_mean_confidence": round(
+                sum(r["candidate_confidence"] for r in records)
+                / total, 6),
+            "declared_accuracy": round(
+                sum(int(r["correct"]) for r in records) / total,
+                6),
+            "rollback_config_digest": baseline_digest,
+        },
+        "baseline": {
+            "name": "support-calibration",
+            "version": "1.0.0",
+            **identity,
+            "config_digest": baseline_digest,
+            "method": "none",
+        },
+        "surfaces": [
+            {
+                "name": name,
+                "environment": "production",
+                "model_digest": model_digest,
+                "tokenizer_digest": tokenizer_digest,
+                "supported_methods": ["temperature", "platt",
+                                      "isotonic", "binned"],
+                "max_bins_supported": 20,
+                "resident_config_digests": [baseline_digest],
+            }
+            for name in ("support-api", "support-worker")
+        ],
+        "records": records,
+        "evaluated_at": "2027-01-01T09:00:00Z",
+        "thresholds": {
+            "required_environment": "production",
+            "required_slices": ["general", "code"],
+            "required_surfaces": ["support-api",
+                                  "support-worker"],
+        },
+    }

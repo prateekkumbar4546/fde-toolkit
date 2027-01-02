@@ -119,6 +119,19 @@ Standard library only. Four working parts:
   quality overall and per slice, slice latency, output token
   ratio, and error rate delta, with peak measurements checked
   against the caps they claim to run under.
+- ``calibration_gate``: confidence calibration promotion gate
+  (promote, hold, or reject) for a recalibration replacing the
+  incumbent on the same model: mapping shape and monotonicity,
+  fit provenance disjoint from the eval cases, serving surface
+  method support, declared ECE, Brier, mean confidence, and
+  accuracy recomputed from the paired records at the declared
+  bin count, ECE judged by a deterministic paired bootstrap
+  interval against a ceiling, maximum bin gap, signed gap,
+  per slice calibration, Brier and log loss skill against the
+  base rate, confidence AUC and sharpness, selective coverage
+  and covered accuracy, high confidence error rate, bin accuracy
+  monotonicity, and paired ECE and Brier improvement intervals
+  against the incumbent.
 - ``templates``: customer discovery to deployment Markdown templates.
 """
 
@@ -199,6 +212,11 @@ from .scheduler_gate import (
     evaluate_scheduler_promotion,
     format_scheduler_gate,
 )
+from .calibration_gate import (
+    CalibrationGateThresholds,
+    evaluate_calibration_promotion,
+    format_calibration_gate,
+)
 from .gate import GateThresholds, evaluate_gate, format_gate
 from .prompt_registry import EvalRun, PromptRegistry, PromptVersion, compare_evals
 from .rag_eval import (
@@ -214,10 +232,11 @@ from .readiness import DEFAULT_CHECKLIST, score_readiness
 from .otel import load_traces_otlp, traces_from_otlp
 from .traces import Trace, load_traces_jsonl, summarize_traces
 
-__version__ = "0.19.0"
+__version__ = "0.20.0"
 
 __all__ = [
     "AdapterGateThresholds",
+    "CalibrationGateThresholds",
     "CanaryThresholds",
     "CheckpointGateThresholds",
     "InferenceBudgetThresholds",
@@ -245,6 +264,7 @@ __all__ = [
     "compare_evals",
     "content_digest",
     "evaluate_adapter_promotion",
+    "evaluate_calibration_promotion",
     "evaluate_canary",
     "evaluate_checkpoint_promotion",
     "evaluate_shadow",
@@ -263,6 +283,7 @@ __all__ = [
     "evaluate_rag_dataset",
     "evaluate_retrieval",
     "format_adapter_gate",
+    "format_calibration_gate",
     "format_canary",
     "format_checkpoint_gate",
     "format_shadow",
